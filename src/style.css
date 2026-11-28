@@ -130,3 +130,9 @@ dialog input[type=checkbox] { accent-color: var(--accent); }
 #language:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 [dir="rtl"] .crumb svg:not(:first-child), [dir="rtl"] .repo > svg { transform: scaleX(-1); }
 [dir="rtl"] input[type="url"], [dir="rtl"] input[type="password"], [dir="rtl"] #repo-input, [dir="rtl"] #download-path { direction: ltr; text-align: left; }
+
+.release-asset { grid-template-columns: 29px minmax(0, 1fr) 73px minmax(0, 80px) 34px; }
+.release-asset .asset-status { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 780px) { .release-asset { grid-template-columns: 24px minmax(0, 1fr) 55px minmax(0, 58px) 34px; } }
+
+.app-version { font-variant-numeric: tabular-nums; text-align: match-parent; }

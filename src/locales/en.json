@@ -74,5 +74,8 @@
   "errorSize": "The file size does not match the server response.",
   "errorDigest": "SHA-256 verification failed.",
   "errorNoAssets": "This release has no files to download.",
-  "errorOpen": "Could not open the link or folder."
+  "errorOpen": "Could not open the link or folder.",
+  "errorAssetMissing": "This asset is no longer available. Refresh the release and try again.",
+  "releaseUpdated": "Updated {date}",
+  "releasePublished": "Published {date}"
 }

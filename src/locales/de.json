@@ -74,5 +74,8 @@
   "errorSize": "Dateigröße stimmt nicht mit der Serverantwort überein.",
   "errorDigest": "SHA-256-Prüfung fehlgeschlagen.",
   "errorNoAssets": "Diese Version enthält keine Dateien zum Herunterladen.",
-  "errorOpen": "Link oder Ordner konnte nicht geöffnet werden."
+  "errorOpen": "Link oder Ordner konnte nicht geöffnet werden.",
+  "errorAssetMissing": "Diese Datei ist nicht mehr verfügbar. Aktualisiere die Version und versuche es erneut.",
+  "releaseUpdated": "Aktualisiert am {date}",
+  "releasePublished": "Veröffentlicht am {date}"
 }

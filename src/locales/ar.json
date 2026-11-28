@@ -74,5 +74,8 @@
   "errorSize": "حجم الملف لا يطابق استجابة الخادم.",
   "errorDigest": "فشل التحقق من SHA-256.",
   "errorNoAssets": "لا توجد ملفات للتنزيل في هذا الإصدار.",
-  "errorOpen": "تعذّر فتح الرابط أو المجلد."
+  "errorOpen": "تعذّر فتح الرابط أو المجلد.",
+  "errorAssetMissing": "لم يعد هذا الملف متاحًا. حدّث الإصدار وحاول مجددًا.",
+  "releaseUpdated": "حُدّث في {date}",
+  "releasePublished": "نُشر في {date}"
 }

@@ -74,5 +74,8 @@
   "errorSize": "文件大小与服务器返回的信息不一致。",
   "errorDigest": "SHA-256 校验失败。",
   "errorNoAssets": "这个 Release 没有可下载的附件。",
-  "errorOpen": "无法打开链接或目录。"
+  "errorOpen": "无法打开链接或目录。",
+  "errorAssetMissing": "此附件已不可用，请刷新版本后重试。",
+  "releaseUpdated": "更新于 {date}",
+  "releasePublished": "发布于 {date}"
 }

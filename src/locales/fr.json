@@ -74,5 +74,8 @@
   "errorSize": "La taille ne correspond pas à celle indiquée par le serveur.",
   "errorDigest": "La vérification SHA-256 a échoué.",
   "errorNoAssets": "Cette version ne contient aucun fichier à télécharger.",
-  "errorOpen": "Impossible d’ouvrir le lien ou le dossier."
+  "errorOpen": "Impossible d’ouvrir le lien ou le dossier.",
+  "errorAssetMissing": "Ce fichier n’est plus disponible. Actualisez la version et réessayez.",
+  "releaseUpdated": "Mis à jour le {date}",
+  "releasePublished": "Publié le {date}"
 }

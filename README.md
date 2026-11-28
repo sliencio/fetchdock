@@ -14,7 +14,7 @@ Get a macOS DMG or Windows installer from [GitHub Releases](https://github.com/s
 
 1. Open **GitHub repositories** and select **Add repository**.
 2. Paste a repository or Releases URL, or enter `owner/repo`.
-3. Choose **Download all assets** for one repository or **Download all repositories** in the sidebar.
+3. Use the download button beside an asset to download it individually. Choose **Download all assets** for one repository or **Download all repositories** in the sidebar.
 4. In **Settings**, choose a download folder and optionally include GitHub’s source archives.
 
 FetchDock organizes downloads by `<download folder>/<owner>/<repo>/<tag>/`. When GitHub supplies a SHA-256 checksum, FetchDock verifies the file and skips any already verified copy. Files with conflicting names are saved separately. Removing a repository leaves its downloaded files on disk.

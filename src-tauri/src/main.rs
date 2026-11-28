@@ -151,9 +151,11 @@ struct GithubAsset {
 
 #[derive(Deserialize)]
 struct GithubRelease {
+    id: u64,
     tag_name: String,
     name: Option<String>,
     published_at: Option<String>,
+    updated_at: Option<String>,
     html_url: String,
     zipball_url: String,
     tarball_url: String,
@@ -164,11 +166,20 @@ struct GithubRelease {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Release {
+    id: u64,
     tag: String,
     name: String,
     published_at: Option<String>,
+    updated_at: Option<String>,
     url: String,
     assets: Vec<Asset>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetSelection {
+    release_id: u64,
+    asset_id: u64,
 }
 
 #[derive(Clone, Serialize)]
@@ -315,17 +326,19 @@ fn github_request(client: &Client, url: Url, token: Option<&HeaderValue>) -> Req
     request
 }
 
-async fn latest(
+async fn fetch_release(
     client: &Client,
     repo: &Repo,
+    release_id: Option<u64>,
     include_source: bool,
     token: Option<&HeaderValue>,
 ) -> Result<Release> {
     let mut url = Url::parse("https://api.github.com/repos/").map_err(|e| e.to_string())?;
+    let release_path = release_id.map_or_else(|| "latest".into(), |id| id.to_string());
     url.path_segments_mut()
         .map_err(|_| "errorGithub")?
         .pop_if_empty()
-        .extend([&repo.owner, &repo.name, "releases", "latest"]);
+        .extend([&repo.owner, &repo.name, "releases", &release_path]);
     let response = github_request(client, url, token)
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28")
@@ -335,7 +348,12 @@ async fn latest(
         .map_err(|e| format!("errorGithub|{e}"))?;
     let status = response.status();
     if status == StatusCode::NOT_FOUND {
-        return Err("errorRelease".into());
+        return Err(if release_id.is_some() {
+            "errorAssetMissing"
+        } else {
+            "errorRelease"
+        }
+        .into());
     }
     if status == StatusCode::UNAUTHORIZED {
         return Err("errorToken".into());
@@ -415,12 +433,14 @@ async fn latest(
         ]);
     }
     Ok(Release {
+        id: data.id,
         name: data
             .name
             .filter(|name| !name.trim().is_empty())
             .unwrap_or_else(|| data.tag_name.clone()),
         tag: data.tag_name,
         published_at: data.published_at,
+        updated_at: data.updated_at,
         url: data.html_url,
         assets,
     })
@@ -434,9 +454,10 @@ async fn latest_release(
     include_source: bool,
 ) -> Result<Release> {
     let token = session.value()?;
-    latest(
+    fetch_release(
         &client,
         &normalized_repo(repo)?,
+        None,
         include_source,
         token.as_ref(),
     )
@@ -636,6 +657,24 @@ async fn write_download(
     Err("errorWrite".into())
 }
 
+fn select_assets(release: &Release, selection: Option<&AssetSelection>) -> Result<Vec<Asset>> {
+    if let Some(selection) = selection {
+        if selection.release_id != release.id {
+            return Err("errorAssetMissing".into());
+        }
+        let asset = release
+            .assets
+            .iter()
+            .find(|asset| asset.id == selection.asset_id)
+            .ok_or("errorAssetMissing")?;
+        return Ok(vec![asset.clone()]);
+    }
+    if release.assets.is_empty() {
+        return Err("errorNoAssets".into());
+    }
+    Ok(release.assets.clone())
+}
+
 #[tauri::command]
 async fn download_release(
     client: State<'_, Client>,
@@ -644,19 +683,25 @@ async fn download_release(
     directory: String,
     include_source: bool,
     on_progress: Channel<Progress>,
+    selection: Option<AssetSelection>,
 ) -> Result<DownloadResult> {
     let repo = normalized_repo(repo)?;
     let token = session.value()?;
-    let release = latest(&client, &repo, include_source, token.as_ref()).await?;
-    if release.assets.is_empty() {
-        return Err("errorNoAssets".into());
-    }
+    let release = fetch_release(
+        &client,
+        &repo,
+        selection.as_ref().map(|selection| selection.release_id),
+        include_source,
+        token.as_ref(),
+    )
+    .await?;
+    let assets = select_assets(&release, selection.as_ref())?;
     let folder = bundle_directory(&directory, &repo, &release.tag)?;
     tokio::fs::create_dir_all(&folder)
         .await
         .map_err(|e| format!("errorWrite|{e}"))?;
-    let total = release.assets.len();
-    let results = stream::iter(release.assets.clone().into_iter().map(|asset| {
+    let total = assets.len();
+    let results = stream::iter(assets.into_iter().map(|asset| {
         let client = &*client;
         let folder = &folder;
         let channel = &on_progress;
@@ -902,8 +947,10 @@ mod tests {
                     header
                 });
             let repo = Repo::parse(custom_repo.as_deref().unwrap_or("cli/cli")).unwrap();
-            let release = latest(&client, &repo, false, token.as_ref()).await.unwrap();
-            let asset = if custom_repo.is_some() {
+            let release = fetch_release(&client, &repo, None, false, token.as_ref())
+                .await
+                .unwrap();
+            let asset_id = if custom_repo.is_some() {
                 release
                     .assets
                     .iter()
@@ -914,7 +961,37 @@ mod tests {
                     .iter()
                     .find(|item| item.name.ends_with("checksums.txt"))
             }
+            .unwrap()
+            .id;
+            let selection = AssetSelection {
+                release_id: release.id,
+                asset_id,
+            };
+            let selected_release = fetch_release(
+                &client,
+                &repo,
+                Some(selection.release_id),
+                false,
+                token.as_ref(),
+            )
+            .await
             .unwrap();
+            let selected = select_assets(&selected_release, Some(&selection)).unwrap();
+            assert_eq!(selected.len(), 1);
+            assert_eq!(selected[0].id, asset_id);
+            assert!(select_assets(
+                &selected_release,
+                Some(&AssetSelection {
+                    release_id: selected_release.id,
+                    asset_id: u64::MAX,
+                })
+            )
+            .is_err());
+            assert_eq!(
+                select_assets(&selected_release, None).unwrap().len(),
+                selected_release.assets.len()
+            );
+            let asset = &selected[0];
             let directory = tempfile::tempdir().unwrap();
             let channel = Channel::<Progress>::new(|_| Ok(()));
             let mut progress = Progress {

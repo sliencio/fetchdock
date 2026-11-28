@@ -74,5 +74,8 @@
   "errorSize": "ファイルサイズがサーバーの応答と一致しません。",
   "errorDigest": "SHA-256 の検証に失敗しました。",
   "errorNoAssets": "このリリースにはダウンロードできるファイルがありません。",
-  "errorOpen": "リンクまたはフォルダーを開けませんでした。"
+  "errorOpen": "リンクまたはフォルダーを開けませんでした。",
+  "errorAssetMissing": "このファイルは利用できなくなりました。リリース情報を更新して再試行してください。",
+  "releaseUpdated": "更新日時 {date}",
+  "releasePublished": "公開日時 {date}"
 }

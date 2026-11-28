@@ -74,5 +74,8 @@
   "errorSize": "O tamanho não corresponde ao informado pelo servidor.",
   "errorDigest": "A verificação SHA-256 falhou.",
   "errorNoAssets": "Esta versão não tem arquivos para baixar.",
-  "errorOpen": "Não foi possível abrir o link ou a pasta."
+  "errorOpen": "Não foi possível abrir o link ou a pasta.",
+  "errorAssetMissing": "Este arquivo não está mais disponível. Atualize a versão e tente novamente.",
+  "releaseUpdated": "Atualizado em {date}",
+  "releasePublished": "Publicado em {date}"
 }

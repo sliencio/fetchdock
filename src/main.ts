@@ -1,3 +1,4 @@
+import { getVersion } from '@tauri-apps/api/app';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import arrow from 'lucide/icons/arrow-up-right.svg?raw';
@@ -16,6 +17,7 @@ import trash from 'lucide/icons/trash-2.svg?raw';
 import triangle from 'lucide/icons/triangle-alert.svg?raw';
 import x from 'lucide/icons/x.svg?raw';
 import { language, languages, readableError, selectLanguage, t, type Language, type Message } from './i18n';
+import { relativeReleaseTime } from './release-time';
 import './style.css';
 
 interface Repo { owner: string; name: string }
@@ -23,9 +25,11 @@ interface DirectLink { url: string; name: string }
 interface Settings { repos: Repo[]; links: DirectLink[]; directory: string; includeSource: boolean; language?: Language | null }
 interface Asset { id: number; name: string; size: number | null }
 interface Release {
+  id: number;
   tag: string;
   name: string;
   publishedAt: string | null;
+  updatedAt: string | null;
   url: string;
   assets: Asset[];
 }
@@ -37,6 +41,8 @@ interface Progress {
   total: number | null;
   error: string | null;
 }
+interface AssetSelection { releaseId: number; assetId: number }
+interface RepositoryDownload { repo: Repo; selection?: AssetSelection }
 interface DownloadResult { directory: string; succeeded: number; failed: number; release: Release }
 interface RepositoryState {
   release?: Release;
@@ -56,11 +62,13 @@ let view: 'repos' | 'links' = 'repos';
 const directStates = new Map<string, { progress?: Progress; directory?: string; error?: string }>();
 let selected: string | undefined;
 let active: string | undefined;
+let activeAsset: number | undefined;
 let totalBatch = 0;
 let finishedBatch = 0;
 let batchSummary: { success: number; failed: number } | undefined;
 let busy = false;
 let initialized = false;
+let appVersion: string | undefined;
 let configError = '';
 let sessionTokenSet = false;
 
@@ -89,11 +97,27 @@ function bytes(count: number | null | undefined): string {
   return `${new Intl.NumberFormat(language, { maximumFractionDigits: scale === 0 ? 0 : 1 }).format(value)} ${scales[scale]}`;
 }
 
-function date(value: string | null): string {
-  if (!value) return '';
-  const time = new Date(value);
-  if (Number.isNaN(time.getTime())) return '';
-  return new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(time);
+function releaseTimestamp(release: Release): string {
+  for (const [key, iso] of [
+    ['releaseUpdated', release.updatedAt],
+    ['releasePublished', release.publishedAt],
+  ] as const) {
+    if (!iso) continue;
+    const time = new Date(iso);
+    if (!Number.isFinite(time.getTime())) continue;
+    const exact = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' }).format(time);
+    return `<time datetime="${safe(iso)}" data-release-time="${key}" title="${tr(key, { date: exact })}">${tr(key, { date: relativeReleaseTime(time, language) })}</time>`;
+  }
+  return '';
+}
+
+function refreshReleaseTimestamp() {
+  const stamp = root.querySelector<HTMLTimeElement>('time[data-release-time]');
+  const key = stamp?.dataset.releaseTime;
+  if (!stamp || (key !== 'releaseUpdated' && key !== 'releasePublished')) return;
+
+  const label = t(key, { date: relativeReleaseTime(new Date(stamp.dateTime), language) });
+  if (stamp.textContent !== label) stamp.textContent = label;
 }
 
 function displayLink(link: DirectLink) {
@@ -113,7 +137,7 @@ function render() {
   root.innerHTML = `
     <div class="shell">
       <aside class="sidebar">
-        <div class="brand"><span class="mark">${download}</span><div><strong>FetchDock</strong><span>${tr('downloads')}</span></div></div>
+        <div class="brand"><span class="mark">${download}</span><div><strong>FetchDock</strong>${appVersion ? `<span dir="ltr" class="app-version">v${safe(appVersion)}</span>` : ''}</div></div>
         <nav class="sections" aria-label="${tr('downloadType')}">
           <button class="button secondary" data-action="view-repos" aria-pressed="${view === 'repos'}">${github} ${tr('githubRepos')}</button>
           <button class="button secondary" data-action="view-links" aria-pressed="${view === 'links'}">${linkIcon} ${tr('directLinks')}</button>
@@ -162,7 +186,7 @@ function render() {
               <div class="release-text">
                 <span class="release-label">${tr('latest')}</span>
                 <h2>${safe(release?.name ?? (state.loading ? t('checking') : t('noReleaseInfo')))}</h2>
-                ${release ? `<p><code>${safe(release.tag)}</code>${date(release.publishedAt) ? `<span>${safe(date(release.publishedAt))}</span>` : ''}</p>` : ''}
+                ${release ? `<p><code>${safe(release.tag)}</code>${releaseTimestamp(release)}</p>` : ''}
               </div>
               <div class="release-actions">
                 <button class="icon-button" data-action="refresh" aria-label="${tr('refresh')}" title="${tr('refresh')}" ${disabled || state.loading ? 'disabled' : ''}>${refresh}</button>
@@ -173,7 +197,7 @@ function render() {
             <section class="assets">
               <div class="section-heading">
                 <h2>${tr('assets')} ${release ? `<span class="count">${new Intl.NumberFormat(language).format(release.assets.length)}</span>` : ''}</h2>
-                <button class="button primary" data-action="download" ${disabled || state.loading || !release?.assets.length ? 'disabled' : ''}>${download}${active === selected ? t('downloading') : t('downloadAssets')}</button>
+                <button class="button primary" data-action="download" ${disabled || state.loading || !release?.assets.length ? 'disabled' : ''}>${download}${active === selected && activeAsset === undefined ? t('downloading') : t('downloadAssets')}</button>
               </div>
               <div id="asset-list"></div>
             </section>
@@ -201,7 +225,7 @@ function renderAssets() {
   if (!target || !repo) return;
   const state = stateFor(repo);
   const ids = new Map(state.release?.assets.map(asset => [asset.id, asset]) ?? []);
-  for (const progress of state.progress?.values() ?? []) {
+  for (const progress of (active === key(repo) ? state.progress?.values() : undefined) ?? []) {
     if (!ids.has(progress.id)) ids.set(progress.id, { id: progress.id, name: progress.name, size: progress.total });
   }
   target.innerHTML = `
@@ -216,11 +240,15 @@ function renderAssets() {
         : progress?.status === 'done' ? t('downloaded')
         : progress?.status === 'skipped' ? t('alreadyExists')
         : progress?.status === 'running' ? bytes(progress.received) : '';
-      return `<li class="asset"><span class="asset-icon">${packageIcon}</span><div class="asset-name">
+      const action = progress?.status === 'failed' ? tr('retry') : tr('downloadFile');
+      const disabled = active !== undefined || busy || state.loading;
+      return `<li class="asset release-asset"><span class="asset-icon">${packageIcon}</span><div class="asset-name">
         <strong title="${safe(asset.name)}">${safe(asset.name)}</strong>
         ${progress?.error ? `<small class="asset-error">${safe(readableError(progress.error))}</small>` : ''}
         ${progress?.status === 'running' ? `<progress max="100" ${percent == null ? '' : `value="${percent}"`} aria-label="${tr('progress')}"></progress>` : ''}
-      </div><span class="asset-size">${bytes(total)}</span><span class="asset-status ${progress?.status ?? ''}">${safe(status)}</span></li>`;
+      </div><span class="asset-size">${bytes(total)}</span><span class="asset-status ${progress?.status ?? ''}">${safe(status)}</span>
+        <button class="icon-button" data-action="download-asset" data-id="${asset.id}" ${disabled ? 'disabled' : ''} aria-label="${action}: ${safe(asset.name)}" title="${action}">${download}</button>
+      </li>`;
     }).join('')}</ul>` : `<div class="no-assets">${state.loading ? t('loadingAssets') : t('noAssets')}</div>`}`;
 }
 
@@ -333,7 +361,14 @@ async function loadRelease(repo: Repo, force = false) {
   render();
   try {
     const result = await invoke<Release>('latest_release', { repo, includeSource: settings.includeSource });
-    if (state.request === request) state.release = result;
+    if (state.request === request) {
+      if (state.release && state.release.id !== result.id) {
+        state.progress = undefined;
+        state.result = undefined;
+        state.downloadError = undefined;
+      }
+      state.release = result;
+    }
   } catch (error) {
     if (state.request === request) state.error = errorMessage(error);
   } finally {
@@ -473,20 +508,30 @@ function settingsDialog() {
   });
 }
 
-async function batch(repos: Repo[]) {
-  if (!repos.length || active !== undefined || busy) return;
-  const multiple = repos.length > 1;
-  totalBatch = multiple ? repos.length : 0;
+async function batch(jobs: RepositoryDownload[]) {
+  if (!jobs.length || active !== undefined || busy) return;
+  const multiple = jobs.length > 1;
+  totalBatch = multiple ? jobs.length : 0;
   finishedBatch = 0;
   batchSummary = undefined;
   let successes = 0;
   let errors = 0;
-  for (const repo of repos) {
+  for (const { repo, selection } of jobs) {
     const state = stateFor(repo);
     state.result = undefined;
     state.downloadError = undefined;
-    state.progress = new Map();
+    if (selection) {
+      const asset = state.release?.assets.find(item => item.id === selection.assetId);
+      if (!asset) continue;
+      state.progress ??= new Map();
+      state.progress.set(asset.id, {
+        id: asset.id, name: asset.name, status: 'running', received: 0, total: asset.size, error: null,
+      });
+    } else {
+      state.progress = new Map();
+    }
     active = key(repo);
+    activeAsset = selection?.assetId;
     render();
     const onProgress = new Channel<Progress>();
     onProgress.onmessage = progress => {
@@ -495,17 +540,19 @@ async function batch(repos: Repo[]) {
     };
     try {
       state.result = await invoke<DownloadResult>('download_release', {
-        repo, directory: settings.directory, includeSource: settings.includeSource, onProgress,
+        repo, directory: settings.directory, includeSource: settings.includeSource, onProgress, selection,
       });
       state.release = state.result.release;
       if (state.result.failed) errors++; else successes++;
     } catch (error) {
       state.downloadError = errorMessage(error);
+      if (selection) state.progress?.delete(selection.assetId);
       errors++;
     }
     finishedBatch++;
   }
   active = undefined;
+  activeAsset = undefined;
   totalBatch = 0;
   if (multiple) batchSummary = { success: successes, failed: errors };
   render();
@@ -589,8 +636,17 @@ document.addEventListener('click', async event => {
       });
       break;
     }
-    case 'download': if (repo) void batch([repo]); break;
-    case 'all': void batch([...settings.repos]); break;
+    case 'download': if (repo) void batch([{ repo }]); break;
+    case 'download-asset': {
+      if (!repo) break;
+      const release = stateFor(repo).release;
+      const asset = release?.assets.find(item => item.id === Number(action.dataset.id));
+      if (release && asset) {
+        void batch([{ repo, selection: { releaseId: release.id, assetId: asset.id } }]);
+      }
+      break;
+    }
+    case 'all': void batch(settings.repos.map(repo => ({ repo }))); break;
     case 'open-root': void openPath(settings.directory); break;
     case 'open-result': {
       const path = repo && stateFor(repo).result?.directory;
@@ -602,6 +658,11 @@ document.addEventListener('click', async event => {
 
 selectLanguage(null);
 render();
+window.setInterval(refreshReleaseTimestamp, 60_000);
+void getVersion().then(version => {
+  appVersion = version;
+  render();
+}).catch(() => {});
 invoke<Settings>('load_settings')
   .then(value => {
     settings = value;
