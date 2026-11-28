@@ -65,3 +65,9 @@ macOS 需要 Command Line Tools。脚本默认使用本地临时签名。Windows
 ## 问题反馈
 
 欢迎大家提 Issue，报告问题、建议新功能，或分享你希望支持的下载来源。报告问题时，建议附上操作系统、应用版本、复现步骤及错误截图。截图和链接可以先遮掉令牌及其他私有信息。 [提交 Issue](https://github.com/sliencio/fetchdock/issues/new) · [查看已有 Issues](https://github.com/sliencio/fetchdock/issues)
+
+## ☕ 请我喝咖啡
+
+如果 FetchDock 对你有帮助，欢迎用支付宝扫一扫，请我喝杯咖啡。谢谢支持！
+
+<img src="docs/alipay-coffee.png" alt="支付宝赞赏收款二维码" width="280">
