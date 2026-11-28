@@ -75,6 +75,10 @@ jobs:
             exit 1
           fi
           hdiutil verify package/macos/*.dmg
+          extracted=$(mktemp -d)
+          trap 'rm -rf "$extracted"' EXIT
+          tar -xzf package/macos/FetchDock.app.tar.gz -C "$extracted"
+          codesign --verify --strict "$extracted/FetchDock.app"
       - uses: actions/upload-artifact@v4
         with:
           name: fetchdock-macos

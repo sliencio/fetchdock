@@ -45,9 +45,6 @@ BUILD_ARGS=(--bundles app)
 if [[ "${1:-native}" == universal ]]; then
   BUILD_ARGS+=("${TARGET_ARGS[@]}")
 fi
-if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
-  BUILD_ARGS+=(--config src-tauri/tauri.updater.conf.json)
-fi
 npm run tauri -- build "${BUILD_ARGS[@]}"
 
 APP_NAME="$(node -p 'require("./src-tauri/tauri.conf.json").productName')"
@@ -72,6 +69,9 @@ hdiutil makehybrid -quiet -hfs -hfs-volume-name "$APP_NAME" \
 hdiutil convert -quiet "$STAGE/installer.dmg" -format UDZO \
   -o "$OUTPUT/${APP_NAME}_${VERSION}_${ARCH}.dmg"
 if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
-  cp "$BUNDLE_DIR/macos/$APP_NAME.app.tar.gz" "$BUNDLE_DIR/macos/$APP_NAME.app.tar.gz.sig" "$OUTPUT/"
+  archive="$OUTPUT/$APP_NAME.app.tar.gz"
+  # Archive the same signed application that the DMG contains.
+  COPYFILE_DISABLE=1 tar -czf "$archive" -C "$OUTPUT" "$APP_NAME.app"
+  npm run tauri -- signer sign --app-version "$VERSION" "$archive"
 fi
 printf 'Packages: %s\n' "$OUTPUT"
