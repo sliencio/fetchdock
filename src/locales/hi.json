@@ -49,11 +49,11 @@
   "duplicateRepo": "यह रिपॉज़िटरी पहले से सहेजी गई है।",
   "saveDirectory": "डाउनलोड फ़ोल्डर",
   "choose": "चुनें",
-  "sessionToken": "GitHub सत्र टोकन",
+  "sessionToken": "GitHub टोकन",
   "tokenReplace": "मौजूदा टोकन बदलने के लिए नया टोकन डालें",
   "privateToken": "निजी रिपॉज़िटरी के लिए",
-  "tokenHint": "केवल इस सत्र के लिए मान्य है। रिपॉज़िटरी की Contents पढ़ने की अनुमति चाहिए।",
-  "removeToken": "सत्र टोकन हटाएँ",
+  "tokenHint": "रिपॉज़िटरी की Contents पढ़ने की अनुमति चाहिए।",
+  "removeToken": "GitHub टोकन हटाएँ",
   "includeSource": "GitHub के स्रोत कोड संग्रह भी डाउनलोड करें",
   "save": "सहेजें",
   "chooseFolder": "डाउनलोड फ़ोल्डर चुनें",
@@ -85,5 +85,8 @@
   "installUpdate": "अपडेट इंस्टॉल करें",
   "updateInstalling": "अपडेट इंस्टॉल हो रहा है…",
   "errorUpdateCheck": "अपडेट की जाँच नहीं हो सकी।",
-  "errorUpdateInstall": "अपडेट इंस्टॉल नहीं हो सका।"
+  "errorUpdateInstall": "अपडेट इंस्टॉल नहीं हो सका।",
+  "rememberToken": "इस डिवाइस पर टोकन याद रखें",
+  "errorTokenStorage": "सिस्टम क्रेडेंशियल स्टोर तक पहुँच नहीं मिली।",
+  "errorTokenRequired": "सहेजने से पहले GitHub टोकन डालें।"
 }

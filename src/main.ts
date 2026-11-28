@@ -41,6 +41,7 @@ interface Progress {
   total: number | null;
   error: string | null;
 }
+interface TokenStatus { configured: boolean; remembered: boolean; canRemember: boolean; storageUnavailable: boolean }
 interface AvailableUpdate { version: string; releaseUrl: string; canInstall: boolean }
 interface UpdateProgress { received: number; total: number | null }
 interface AssetSelection { releaseId: number; assetId: number }
@@ -73,7 +74,7 @@ let initialized = false;
 let appVersion: string | undefined;
 let checkingUpdate = false;
 let configError = '';
-let sessionTokenSet = false;
+let tokenStatus: TokenStatus = { configured: false, remembered: false, canRemember: false, storageUnavailable: false };
 
 const encode: Record<string, string> = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -522,9 +523,11 @@ function settingsDialog() {
       <div class="folder-picker"><input id="download-path" readonly value="${safe(settings.directory)}">
         <button class="button secondary" type="button" id="pick-folder">${folder}${tr('choose')}</button></div>
       <label for="github-token" class="token-label">${tr('sessionToken')} <small>${tr('optional')}</small></label>
-      <input type="password" id="github-token" autocomplete="off" placeholder="${sessionTokenSet ? t('tokenReplace') : t('privateToken')}">
+      <input type="password" id="github-token" autocomplete="off" placeholder="${tokenStatus.configured ? t('tokenReplace') : t('privateToken')}">
       <p class="token-hint">${tr('tokenHint')}</p>
-      ${sessionTokenSet ? `<label class="checkbox"><input id="clear-token" type="checkbox">${tr('removeToken')}</label>` : ''}
+      ${tokenStatus.canRemember ? `<label class="checkbox"><input id="remember-token" type="checkbox" ${tokenStatus.remembered ? 'checked' : ''}>${tr('rememberToken')}</label>` : ''}
+      ${tokenStatus.configured || tokenStatus.storageUnavailable ? `<label class="checkbox"><input id="clear-token" type="checkbox">${tr('removeToken')}</label>` : ''}
+      ${tokenStatus.storageUnavailable ? `<p class="form-error">${tr('errorTokenStorage')}</p>` : ''}
       <label class="checkbox"><input id="sources" type="checkbox" ${settings.includeSource ? 'checked' : ''}>${tr('includeSource')}</label>
       <p class="form-error" role="alert"></p>
       <div class="dialog-actions"><button type="button" class="button secondary" data-action="close">${tr('cancel')}</button><button class="button primary">${check}${tr('save')}</button></div>
@@ -549,8 +552,9 @@ function settingsDialog() {
     const tokenInput = dialog.querySelector<HTMLInputElement>('#github-token')!;
     const token = tokenInput.value.trim();
     const forget = dialog.querySelector<HTMLInputElement>('#clear-token')?.checked ?? false;
-    const changeToken = token.length > 0 || forget;
-    const reload = settings.includeSource !== includeSource || changeToken;
+    const remember = dialog.querySelector<HTMLInputElement>('#remember-token')?.checked ?? false;
+    const changeToken = token.length > 0 || forget || remember !== tokenStatus.remembered;
+    const reload = settings.includeSource !== includeSource || token.length > 0 || forget;
     if (!await save({ ...settings, directory: nextDirectory, includeSource, language: preference || null })) {
       message.textContent = readableError(configError);
       submit.disabled = false;
@@ -558,14 +562,14 @@ function settingsDialog() {
     }
     if (changeToken) {
       try {
-        await invoke('set_session_token', { token: token || null });
-        sessionTokenSet = token.length > 0;
+        tokenStatus = await invoke<TokenStatus>('set_session_token', {
+          token: token || null, remember: remember && !forget, clear: forget,
+        });
+        tokenInput.value = '';
       } catch (error) {
         message.textContent = readableError(error);
         submit.disabled = false;
         return;
-      } finally {
-        tokenInput.value = '';
       }
     }
     if (reload) {
@@ -738,9 +742,13 @@ void getVersion().then(version => {
   appVersion = version;
   render();
 }).catch(() => {});
-invoke<Settings>('load_settings')
-  .then(value => {
+Promise.all([
+  invoke<Settings>('load_settings'),
+  invoke<TokenStatus>('load_token_status').catch(() => ({ ...tokenStatus, storageUnavailable: true })),
+])
+  .then(([value, restoredToken]) => {
     settings = value;
+    tokenStatus = restoredToken;
     selectLanguage(settings.language);
     selected = value.repos[0] ? key(value.repos[0]) : undefined;
     if (!selected && value.links.length) view = 'links';

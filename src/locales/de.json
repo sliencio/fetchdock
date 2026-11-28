@@ -49,11 +49,11 @@
   "duplicateRepo": "Dieses Repository ist bereits gespeichert.",
   "saveDirectory": "Download-Ordner",
   "choose": "Auswählen",
-  "sessionToken": "GitHub-Sitzungstoken",
+  "sessionToken": "GitHub-Token",
   "tokenReplace": "Neues Token zum Ersetzen eingeben",
   "privateToken": "Für private Repositories",
-  "tokenHint": "Nur für diese Sitzung gültig. Erfordert Lesezugriff auf Contents im Repository.",
-  "removeToken": "Sitzungstoken entfernen",
+  "tokenHint": "Erfordert Lesezugriff auf Contents im Repository.",
+  "removeToken": "GitHub-Token löschen",
   "includeSource": "Quellcode-Archive von GitHub ebenfalls herunterladen",
   "save": "Speichern",
   "chooseFolder": "Download-Ordner auswählen",
@@ -85,5 +85,8 @@
   "installUpdate": "Update installieren",
   "updateInstalling": "Update wird installiert…",
   "errorUpdateCheck": "Updates konnten nicht gesucht werden.",
-  "errorUpdateInstall": "Das Update konnte nicht installiert werden."
+  "errorUpdateInstall": "Das Update konnte nicht installiert werden.",
+  "rememberToken": "Token auf diesem Gerät speichern",
+  "errorTokenStorage": "System-Anmeldedatenspeicher konnte nicht geöffnet werden.",
+  "errorTokenRequired": "Vor dem Speichern ein GitHub-Token eingeben."
 }

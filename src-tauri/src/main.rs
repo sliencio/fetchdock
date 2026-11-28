@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod token_store;
+
 use futures_util::{stream, StreamExt};
 use reqwest::{
     header::{HeaderValue, AUTHORIZATION},
@@ -18,6 +20,7 @@ use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tempfile::NamedTempFile;
+use token_store::SessionToken;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use url::Url;
 
@@ -282,41 +285,6 @@ fn save_settings(app: AppHandle, mut settings: Settings) -> Result<()> {
     Ok(())
 }
 
-#[derive(Default)]
-struct SessionToken(Mutex<Option<HeaderValue>>);
-
-impl SessionToken {
-    fn value(&self) -> Result<Option<HeaderValue>> {
-        self.0
-            .lock()
-            .map(|value| value.clone())
-            .map_err(|_| "errorToken".into())
-    }
-}
-
-#[tauri::command]
-fn set_session_token(session: State<'_, SessionToken>, token: Option<String>) -> Result<()> {
-    let value = token
-        .map(|token| {
-            let token = token.trim();
-            if token.is_empty()
-                || token.len() > 1024
-                || !token
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
-            {
-                return Err("errorToken".to_string());
-            }
-            let mut header =
-                HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| "errorToken")?;
-            header.set_sensitive(true);
-            Ok(header)
-        })
-        .transpose()?;
-    *session.0.lock().map_err(|_| "errorToken")? = value;
-    Ok(())
-}
-
 fn github_request(client: &Client, url: Url, token: Option<&HeaderValue>) -> RequestBuilder {
     let request = client.get(url.clone());
     if let Some(token) =
@@ -509,15 +477,18 @@ fn file_component(value: &str) -> String {
     trimmed.to_string()
 }
 
-fn bundle_directory(root: &str, repo: &Repo, tag: &str) -> Result<PathBuf> {
+fn release_download_directory(root: &str, repo: &Repo, tag: &str, single: bool) -> Result<PathBuf> {
     let root = Path::new(root);
     if !root.is_absolute() {
         return Err("errorFolder".into());
     }
-    Ok(root
-        .join(file_component(&repo.owner))
-        .join(file_component(&repo.name))
-        .join(file_component(tag)))
+    if single {
+        return Ok(root.to_path_buf());
+    }
+    Ok(root.join(file_component(&format!(
+        "{}-{}-{tag}",
+        repo.owner, repo.name
+    ))))
 }
 
 async fn verified_file(path: &Path, asset: &Asset) -> Result<bool> {
@@ -697,7 +668,7 @@ async fn download_release(
     )
     .await?;
     let assets = select_assets(&release, selection.as_ref())?;
-    let folder = bundle_directory(&directory, &repo, &release.tag)?;
+    let folder = release_download_directory(&directory, &repo, &release.tag, selection.is_some())?;
     tokio::fs::create_dir_all(&folder)
         .await
         .map_err(|e| format!("errorWrite|{e}"))?;
@@ -1044,7 +1015,8 @@ fn main() {
             download_link,
             load_settings,
             save_settings,
-            set_session_token,
+            token_store::load_token_status,
+            token_store::set_session_token,
             check_app_update,
             install_app_update,
             latest_release,
@@ -1059,6 +1031,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_downloads_use_the_root_or_one_subfolder() {
+        let repo = Repo::parse("owner/project").unwrap();
+        let root = std::env::temp_dir();
+        let root_name = root.to_str().unwrap();
+        assert_eq!(
+            release_download_directory(root_name, &repo, "v1.0.0", true).unwrap(),
+            root
+        );
+        assert_eq!(
+            release_download_directory(root_name, &repo, "test/v1.0.0", false).unwrap(),
+            root.join("owner-project-test_v1.0.0")
+        );
+    }
 
     #[test]
     fn normalizes_repo_and_release_links() {

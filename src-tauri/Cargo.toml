@@ -1,6 +1,6 @@
 [package]
 name = "github-release-downloader"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 
 [build-dependencies]
@@ -8,6 +8,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 futures-util = "0.3"
+keyring = "3.6"
 mime = "0.3"
 percent-encoding = "2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
@@ -22,6 +23,12 @@ tauri-plugin-updater = "2"
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "io-util", "time"] }
 url = "2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", features = ["apple-native"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6", features = ["windows-native"] }
 
 [profile.release]
 strip = true

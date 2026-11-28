@@ -49,11 +49,11 @@
   "duplicateRepo": "This repository is already saved.",
   "saveDirectory": "Download folder",
   "choose": "Choose",
-  "sessionToken": "GitHub session token",
+  "sessionToken": "GitHub token",
   "tokenReplace": "Enter a token to replace the current one",
   "privateToken": "For private repositories",
-  "tokenHint": "Valid for this session only. Requires Contents read access to the repository.",
-  "removeToken": "Clear the session token",
+  "tokenHint": "Requires Contents read access to the repository.",
+  "removeToken": "Clear the GitHub token",
   "includeSource": "Also download GitHub source archives",
   "save": "Save",
   "chooseFolder": "Choose a download folder",
@@ -85,5 +85,8 @@
   "installUpdate": "Install update",
   "updateInstalling": "Installing update…",
   "errorUpdateCheck": "Could not check for updates.",
-  "errorUpdateInstall": "Could not install the update."
+  "errorUpdateInstall": "Could not install the update.",
+  "rememberToken": "Remember token on this device",
+  "errorTokenStorage": "Could not access the system credential store.",
+  "errorTokenRequired": "Enter a GitHub token before saving it."
 }

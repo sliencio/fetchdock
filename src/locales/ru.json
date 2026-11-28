@@ -49,11 +49,11 @@
   "duplicateRepo": "Этот репозиторий уже сохранён.",
   "saveDirectory": "Папка загрузок",
   "choose": "Выбрать",
-  "sessionToken": "Токен сеанса GitHub",
+  "sessionToken": "Токен GitHub",
   "tokenReplace": "Введите новый токен для замены текущего",
   "privateToken": "Для закрытых репозиториев",
-  "tokenHint": "Действует до выхода. Нужен доступ на чтение Contents в репозитории.",
-  "removeToken": "Удалить токен сеанса",
+  "tokenHint": "Нужен доступ на чтение Contents в репозитории.",
+  "removeToken": "Удалить токен GitHub",
   "includeSource": "Также загрузить архивы исходного кода GitHub",
   "save": "Сохранить",
   "chooseFolder": "Выберите папку загрузок",
@@ -85,5 +85,8 @@
   "installUpdate": "Установить обновление",
   "updateInstalling": "Установка обновления…",
   "errorUpdateCheck": "Не удалось проверить обновления.",
-  "errorUpdateInstall": "Не удалось установить обновление."
+  "errorUpdateInstall": "Не удалось установить обновление.",
+  "rememberToken": "Запомнить токен на этом устройстве",
+  "errorTokenStorage": "Не удалось открыть системное хранилище учётных данных.",
+  "errorTokenRequired": "Введите токен GitHub перед сохранением."
 }

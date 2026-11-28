@@ -17,9 +17,9 @@ Get a macOS DMG or Windows installer from [GitHub Releases](https://github.com/s
 3. Use the download button beside an asset to download it individually. Choose **Download all assets** for one repository or **Download all repositories** in the sidebar.
 4. In **Settings**, choose a download folder and optionally include GitHub’s source archives.
 
-FetchDock organizes downloads by `<download folder>/<owner>/<repo>/<tag>/`. When GitHub supplies a SHA-256 checksum, FetchDock verifies the file and skips any already verified copy. Files with conflicting names are saved separately. Removing a repository leaves its downloaded files on disk.
+FetchDock saves an individual asset directly to your download folder. A bulk release download uses one subfolder named `<owner>-<repo>-<tag>`. When GitHub supplies a SHA-256 checksum, FetchDock verifies the file and skips any already verified copy. Files with conflicting names are saved separately. Removing a repository leaves its downloaded files on disk.
 
-For a **private repository**, create a fine-grained personal access token for that repository with **Contents: Read-only** permission. Paste it under **Settings → GitHub session token**. The token stays in memory for the current session and is sent only to the GitHub API. [Create a GitHub token](https://github.com/settings/personal-access-tokens/new)
+For a **private repository**, create a fine-grained personal access token for that repository with **Contents: Read-only** permission. Paste it under **Settings → GitHub token**. On macOS or Windows, select **Remember token on this device** to save it in the system credential store and restore it at startup. The token is sent only to the GitHub API. [Create a GitHub token](https://github.com/settings/personal-access-tokens/new)
 
 ### Direct downloads
 

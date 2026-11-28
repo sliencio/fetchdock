@@ -49,11 +49,11 @@
   "duplicateRepo": "هذا المستودع محفوظ بالفعل.",
   "saveDirectory": "مجلد التنزيل",
   "choose": "اختيار",
-  "sessionToken": "رمز جلسة GitHub",
+  "sessionToken": "رمز GitHub",
   "tokenReplace": "أدخل رمزًا جديدًا لاستبدال الرمز الحالي",
   "privateToken": "للمستودعات الخاصة",
-  "tokenHint": "صالح لهذه الجلسة فقط. يتطلّب إذن قراءة Contents في المستودع.",
-  "removeToken": "مسح رمز الجلسة",
+  "tokenHint": "يتطلّب إذن قراءة Contents في المستودع.",
+  "removeToken": "مسح رمز GitHub",
   "includeSource": "تنزيل أرشيفات الشفرة المصدرية من GitHub أيضًا",
   "save": "حفظ",
   "chooseFolder": "اختيار مجلد التنزيل",
@@ -85,5 +85,8 @@
   "installUpdate": "تثبيت التحديث",
   "updateInstalling": "جارٍ تثبيت التحديث…",
   "errorUpdateCheck": "تعذّر التحقق من التحديثات.",
-  "errorUpdateInstall": "تعذّر تثبيت التحديث."
+  "errorUpdateInstall": "تعذّر تثبيت التحديث.",
+  "rememberToken": "تذكّر الرمز على هذا الجهاز",
+  "errorTokenStorage": "تعذّر الوصول إلى مخزن بيانات الاعتماد في النظام.",
+  "errorTokenRequired": "أدخل رمز GitHub قبل حفظه."
 }

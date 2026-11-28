@@ -49,11 +49,11 @@
   "duplicateRepo": "Este repositório já está salvo.",
   "saveDirectory": "Pasta de downloads",
   "choose": "Escolher",
-  "sessionToken": "Token de sessão do GitHub",
+  "sessionToken": "Token do GitHub",
   "tokenReplace": "Digite outro token para substituir o atual",
   "privateToken": "Para repositórios privados",
-  "tokenHint": "Válido só nesta sessão. Requer acesso de leitura a Contents no repositório.",
-  "removeToken": "Remover o token da sessão",
+  "tokenHint": "Requer acesso de leitura a Contents no repositório.",
+  "removeToken": "Apagar o token do GitHub",
   "includeSource": "Baixar também os arquivos de código-fonte do GitHub",
   "save": "Salvar",
   "chooseFolder": "Escolher pasta de downloads",
@@ -85,5 +85,8 @@
   "installUpdate": "Instalar atualização",
   "updateInstalling": "Instalando atualização…",
   "errorUpdateCheck": "Não foi possível verificar atualizações.",
-  "errorUpdateInstall": "Não foi possível instalar a atualização."
+  "errorUpdateInstall": "Não foi possível instalar a atualização.",
+  "rememberToken": "Lembrar o token neste dispositivo",
+  "errorTokenStorage": "Não foi possível acessar o cofre de credenciais do sistema.",
+  "errorTokenRequired": "Digite um token do GitHub antes de salvá-lo."
 }

@@ -49,11 +49,11 @@
   "duplicateRepo": "Ce dépôt est déjà enregistré.",
   "saveDirectory": "Dossier de téléchargement",
   "choose": "Choisir",
-  "sessionToken": "Jeton de session GitHub",
+  "sessionToken": "Jeton GitHub",
   "tokenReplace": "Saisissez un nouveau jeton pour remplacer l’actuel",
   "privateToken": "Pour les dépôts privés",
-  "tokenHint": "Valable pour cette session. Nécessite l’accès en lecture à Contents dans le dépôt.",
-  "removeToken": "Effacer le jeton de session",
+  "tokenHint": "Nécessite l’accès en lecture à Contents dans le dépôt.",
+  "removeToken": "Effacer le jeton GitHub",
   "includeSource": "Télécharger aussi les archives du code source GitHub",
   "save": "Enregistrer",
   "chooseFolder": "Choisir le dossier de téléchargement",
@@ -85,5 +85,8 @@
   "installUpdate": "Installer la mise à jour",
   "updateInstalling": "Installation de la mise à jour…",
   "errorUpdateCheck": "Impossible de rechercher les mises à jour.",
-  "errorUpdateInstall": "Impossible d’installer la mise à jour."
+  "errorUpdateInstall": "Impossible d’installer la mise à jour.",
+  "rememberToken": "Mémoriser le jeton sur cet appareil",
+  "errorTokenStorage": "Impossible d’accéder au coffre d’identifiants du système.",
+  "errorTokenRequired": "Saisissez un jeton GitHub avant de l’enregistrer."
 }

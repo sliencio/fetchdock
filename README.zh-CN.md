@@ -17,9 +17,9 @@ FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以�
 3. 点某个附件旁的下载按钮可单独下载。也可以点「下载全部附件」，或从侧栏点「下载全部仓库」。
 4. 在「下载设置」中选保存目录，也可以启用源码 ZIP 和 TAR.GZ 下载。
 
-下载按 `<保存目录>/<owner>/<repo>/<tag>/` 归档。GitHub 提供 SHA-256 时，FetchDock 会校验附件并复用已校验的文件。同名文件可以编号另存，移除仓库记录也会保留已下载的文件。
+单个附件直接存到下载目录。下载全部附件时，会在下载目录下建一层 `<仓库所有者>-<仓库名>-<版本>` 子目录。GitHub 提供 SHA-256 时，FetchDock 会校验附件并复用已校验的文件。同名文件可以编号另存，移除仓库记录也会保留已下载的文件。
 
-**私有仓库**需要 GitHub 个人访问令牌。创建细粒度令牌时选择目标仓库，将 `Contents` 设为 `Read-only`，再在「下载设置 → GitHub 会话令牌」中粘贴。退出应用后需重新输入。令牌仅用于 GitHub API。 [创建 GitHub 令牌](https://github.com/settings/personal-access-tokens/new)
+**私有仓库**需要 GitHub 个人访问令牌。创建细粒度令牌时选择目标仓库，将 `Contents` 设为 `Read-only`，再在「设置 → GitHub 令牌」中粘贴。在 macOS 或 Windows 勾选「在此设备记住令牌」后，令牌存入系统凭据库，下次启动会自动读取。令牌仅用于 GitHub API。 [创建 GitHub 令牌](https://github.com/settings/personal-access-tokens/new)
 
 ### 文件直链
 

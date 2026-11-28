@@ -49,11 +49,11 @@
   "duplicateRepo": "このリポジトリは登録済みです。",
   "saveDirectory": "保存先",
   "choose": "選択",
-  "sessionToken": "GitHub セッショントークン",
+  "sessionToken": "GitHub トークン",
   "tokenReplace": "新しいトークンを入力すると置き換えます",
   "privateToken": "プライベートリポジトリ用",
-  "tokenHint": "この起動中のみ有効です。リポジトリの Contents 読み取り権限が必要です。",
-  "removeToken": "セッショントークンを消去",
+  "tokenHint": "リポジトリの Contents 読み取り権限が必要です。",
+  "removeToken": "GitHub トークンを消去",
   "includeSource": "GitHub のソースコードもダウンロード",
   "save": "保存",
   "chooseFolder": "保存先を選択",
@@ -85,5 +85,8 @@
   "installUpdate": "更新をインストール",
   "updateInstalling": "更新をインストール中…",
   "errorUpdateCheck": "更新を確認できませんでした。",
-  "errorUpdateInstall": "更新をインストールできませんでした。"
+  "errorUpdateInstall": "更新をインストールできませんでした。",
+  "rememberToken": "このデバイスにトークンを保存",
+  "errorTokenStorage": "システムの資格情報ストアにアクセスできませんでした。",
+  "errorTokenRequired": "保存する前に GitHub トークンを入力してください。"
 }

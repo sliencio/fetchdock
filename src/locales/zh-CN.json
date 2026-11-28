@@ -49,11 +49,11 @@
   "duplicateRepo": "这个仓库已经添加过了",
   "saveDirectory": "保存目录",
   "choose": "选择",
-  "sessionToken": "GitHub 会话令牌",
+  "sessionToken": "GitHub 令牌",
   "tokenReplace": "已启用，输入可替换",
   "privateToken": "用于访问私有仓库",
-  "tokenHint": "仅本次运行有效。令牌需有目标仓库的 Contents 读取权限。",
-  "removeToken": "移除当前会话令牌",
+  "tokenHint": "令牌需有目标仓库的 Contents 读取权限。",
+  "removeToken": "清除 GitHub 令牌",
   "includeSource": "同时下载 GitHub 生成的源码压缩包",
   "save": "保存",
   "chooseFolder": "选择下载目录",
@@ -85,5 +85,8 @@
   "installUpdate": "立即更新",
   "updateInstalling": "正在安装更新…",
   "errorUpdateCheck": "无法检查更新。",
-  "errorUpdateInstall": "无法安装更新。"
+  "errorUpdateInstall": "无法安装更新。",
+  "rememberToken": "在此设备记住令牌",
+  "errorTokenStorage": "无法访问系统凭据库。",
+  "errorTokenRequired": "请先输入 GitHub 令牌。"
 }
