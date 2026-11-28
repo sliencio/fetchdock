@@ -1,0 +1,162 @@
+name: Package and release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish Release
+        type: boolean
+        default: false
+      release_notes:
+        description: Optional release notes
+        type: string
+        required: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Validate version and tag
+        id: version
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8');
+          const version = require('./src-tauri/tauri.conf.json').version;
+          const packageVersion = require('./package.json').version;
+          const cargoVersion = cargo.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+          if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)
+              || version !== packageVersion || version !== cargoVersion) {
+            throw new Error('Tauri, npm, and Cargo must declare the same valid version.');
+          }
+          const tag = `v${version}`;
+          if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== tag) {
+            throw new Error(`The Git tag must match the application version (${tag}).`);
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `tag=${tag}\n`);
+          NODE
+
+  macos:
+    name: macOS universal
+    needs: version
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build universal DMG
+        run: ./scripts/package-mac.sh universal
+      - name: Verify architectures and disk image
+        run: |
+          app="package/macos/FetchDock.app"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Contents/Info.plist")
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/$executable"
+          hdiutil verify package/macos/*.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fetchdock-macos
+          path: package/macos/*.dmg
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    needs: version
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build NSIS installer
+        shell: cmd
+        run: call scripts\package-win.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fetchdock-windows
+          path: package/windows/*.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: ${{ github.ref_type == 'tag' || inputs.publish }}
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: fetchdock-release-${{ needs.version.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fetchdock-*
+          path: release
+          merge-multiple: true
+      - name: Create checksums and publish
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          dmgs=(*.dmg)
+          installers=(*.exe)
+          if (( ${#dmgs[@]} != 1 || ${#installers[@]} != 1 )); then
+            echo 'Expected one macOS DMG and one Windows installer.' >&2
+            exit 1
+          fi
+          sha256sum -- "${dmgs[@]}" "${installers[@]}" > SHA256SUMS.txt
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists. Use a new version." >&2
+            exit 1
+          fi
+          flags=()
+          tag_ref=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" \
+            --jq ".[] | select(.ref == \"refs/tags/$RELEASE_TAG\") | .ref")
+          if [[ -n "$tag_ref" ]]; then
+            tag_sha=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
+            if [[ "$tag_sha" != "$SOURCE_SHA" ]]; then
+              echo "Tag $RELEASE_TAG points to another commit." >&2
+              exit 1
+            fi
+            flags+=(--verify-tag)
+          elif [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "Tag $RELEASE_TAG no longer exists." >&2
+            exit 1
+          fi
+
+          notes=$(mktemp)
+          trap 'rm -f "$notes"' EXIT
+          if [[ -n "$RELEASE_NOTES" ]]; then
+            printf '%s\n\n' "$RELEASE_NOTES" > "$notes"
+          else
+            flags+=(--generate-notes)
+          fi
+          printf '%s\n' 'Includes a universal macOS DMG (ad-hoc signed, not notarized) and an unsigned Windows x64 NSIS installer.' >> "$notes"
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" "${dmgs[@]}" "${installers[@]}" SHA256SUMS.txt \
+            --target "$SOURCE_SHA" --title "FetchDock $RELEASE_TAG" --notes-file "$notes" "${flags[@]}"

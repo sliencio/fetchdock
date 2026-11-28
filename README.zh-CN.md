@@ -1,0 +1,67 @@
+# FetchDock 下载坞
+
+[English](README.md) · 简体中文
+
+FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以批量下载 GitHub 仓库最新正式 Release 的附件，也可以管理和下载普通 HTTP(S) 文件直链。
+
+![FetchDock 的 GitHub Release 附件列表](docs/fetchdock.png)
+
+## 快速上手
+
+安装包发布后，可在 [GitHub Releases](https://github.com/sliencio/fetchdock/releases) 下载。
+
+### GitHub Release
+
+1. 打开「GitHub 仓库」，点击「添加仓库」。
+2. 粘贴仓库主页或 Releases 地址，也可以输入 `owner/repo`。
+3. 选中仓库并点「下载全部附件」，或从侧栏点「下载全部仓库」。
+4. 在「下载设置」中选保存目录，也可以启用源码 ZIP 和 TAR.GZ 下载。
+
+下载按 `<保存目录>/<owner>/<repo>/<tag>/` 归档。GitHub 提供 SHA-256 时，FetchDock 会校验附件并复用已校验的文件。同名文件可以编号另存，移除仓库记录也会保留已下载的文件。
+
+**私有仓库**需要 GitHub 个人访问令牌。创建细粒度令牌时选择目标仓库，将 `Contents` 设为 `Read-only`，再在「下载设置 → GitHub 会话令牌」中粘贴。退出应用后需重新输入。令牌仅用于 GitHub API。 [创建 GitHub 令牌](https://github.com/settings/personal-access-tokens/new)
+
+### 文件直链
+
+1. 切换到「直链下载」，添加完整的 HTTP 或 HTTPS 文件地址。
+2. 可指定文件名，或由服务器响应和链接自动识别。
+3. 点单行下载按钮或「下载全部链接」，文件保存到 `<保存目录>/Direct Downloads/`。
+
+应用会记住仓库、直链和保存目录。带查询参数的直链会按完整地址保存在本机。需要网页登录或点击按钮的网盘分享页，请先在浏览器获取实际文件地址。
+
+## 界面语言
+
+首次运行会检测系统首选语言，未匹配时使用英语。打开「设置 → 语言」可手动切换或恢复跟随系统，选择会保存在本机。
+
+支持简体中文、英语、西班牙语、法语、葡萄牙语、俄语、日语、德语、印地语和阿拉伯语。阿拉伯语采用从右到左的界面布局。
+
+## 从源码运行
+
+需要 Node.js 22 或更新版本、npm 和 Rust stable。
+
+```sh
+git clone https://github.com/sliencio/fetchdock.git
+cd fetchdock
+npm ci
+npm run tauri -- dev
+```
+
+## 打包
+
+| 平台 | 命令 | 输出目录 |
+| --- | --- | --- |
+| macOS，当前机器架构 | `./scripts/package-mac.sh` | `package/macos/`，DMG 和 APP |
+| macOS，Apple Silicon 与 Intel 通用 | `./scripts/package-mac.sh universal` | `package/macos/`，通用 DMG 和 APP |
+| Windows | `scripts\package-win.bat` | `package\windows\`，NSIS 安装包 |
+
+macOS 需要 Command Line Tools。脚本默认使用本地临时签名。Windows 需要 MSVC Rust 工具链、Visual Studio Build Tools 的「使用 C++ 的桌面开发」组件及 WebView2。每次打包会先清理对应平台的旧构建产物。
+
+### GitHub Actions
+
+在 **Actions → Package and release → Run workflow** 手动运行，会并行构建 macOS 通用 DMG 和 Windows x64 安装包。打包结果可从运行记录的 Artifacts 下载。开启 **Publish Release** 后，构建成功时会同时发布两个安装包和 SHA-256 校验文件。
+
+推送与应用版本一致的标签（例如 `v0.3.0`）也会触发构建与发布。发布新版本前，请同步更新 npm 和 Cargo 的版本及锁文件，以及 `src-tauri/tauri.conf.json`。
+
+## 问题反馈
+
+欢迎大家提 Issue，报告问题、建议新功能，或分享你希望支持的下载来源。报告问题时，建议附上操作系统、应用版本、复现步骤及错误截图。截图和链接可以先遮掉令牌及其他私有信息。 [提交 Issue](https://github.com/sliencio/fetchdock/issues/new) · [查看已有 Issues](https://github.com/sliencio/fetchdock/issues)

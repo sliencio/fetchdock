@@ -1,39 +1,39 @@
-# FetchDock 下载坞
+# FetchDock
 
-FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以批量下载 GitHub 仓库最新正式 Release 的附件，也可以管理和下载普通 HTTP(S) 文件直链。
+English · [简体中文](README.zh-CN.md)
 
-![FetchDock 的 GitHub Release 附件列表](docs/fetchdock.png)
+FetchDock is a desktop download manager built with Rust and Tauri 2. It can download every asset from a GitHub repository’s latest stable release and manage direct HTTP(S) file downloads.
 
-## 快速上手
+![FetchDock showing GitHub release assets](docs/fetchdock.png)
 
-### GitHub Release
+## Get started
 
-1. 打开「GitHub 仓库」，点击「添加仓库」。
-2. 粘贴仓库主页或 Releases 地址，也可以输入 `owner/repo`。
-3. 选中仓库并点「下载全部附件」，或从侧栏点「下载全部仓库」。
-4. 在「下载设置」中选保存目录，也可以启用源码 ZIP 和 TAR.GZ 下载。
+Get a macOS DMG or Windows installer from [GitHub Releases](https://github.com/sliencio/fetchdock/releases) when available.
 
-下载按 `<保存目录>/<owner>/<repo>/<tag>/` 归档。GitHub 提供 SHA-256 时，FetchDock 会校验附件并复用已校验的文件。同名文件可以编号另存，移除仓库记录也会保留已下载的文件。
+### GitHub releases
 
-**私有仓库**需要 GitHub 个人访问令牌。创建细粒度令牌时选择目标仓库，将 `Contents` 设为 `Read-only`，再在「下载设置 → GitHub 会话令牌」中粘贴。退出应用后需重新输入。令牌仅用于 GitHub API。 [创建 GitHub 令牌](https://github.com/settings/personal-access-tokens/new)
+1. Open **GitHub repositories** and select **Add repository**.
+2. Paste a repository or Releases URL, or enter `owner/repo`.
+3. Choose **Download all assets** for one repository or **Download all repositories** in the sidebar.
+4. In **Settings**, choose a download folder and optionally include GitHub’s source archives.
 
-### 文件直链
+FetchDock organizes downloads by `<download folder>/<owner>/<repo>/<tag>/`. When GitHub supplies a SHA-256 checksum, FetchDock verifies the file and skips any already verified copy. Files with conflicting names are saved separately. Removing a repository leaves its downloaded files on disk.
 
-1. 切换到「直链下载」，添加完整的 HTTP 或 HTTPS 文件地址。
-2. 可指定文件名，或由服务器响应和链接自动识别。
-3. 点单行下载按钮或「下载全部链接」，文件保存到 `<保存目录>/Direct Downloads/`。
+For a **private repository**, create a fine-grained personal access token for that repository with **Contents: Read-only** permission. Paste it under **Settings → GitHub session token**. The token stays in memory for the current session and is sent only to the GitHub API. [Create a GitHub token](https://github.com/settings/personal-access-tokens/new)
 
-应用会记住仓库、直链和保存目录。带查询参数的直链会按完整地址保存在本机。需要网页登录或点击按钮的网盘分享页，请先在浏览器获取实际文件地址。
+### Direct downloads
 
-## 界面语言
+Open **Direct downloads** and add an HTTP(S) file URL. You can download a single file or all saved links, and you can set a filename or let FetchDock detect it. Files go to `<download folder>/Direct Downloads/`.
 
-首次运行会检测系统首选语言，未匹配时使用英语。打开「设置 → 语言」可手动切换或恢复跟随系统，选择会保存在本机。
+Repositories, direct links, and the download folder are saved locally. Saved URLs include their query parameters. If a cloud storage page requires browser sign-in or a download button, first obtain the actual file URL in your browser.
 
-支持简体中文、英语、西班牙语、法语、葡萄牙语、俄语、日语、德语、印地语和阿拉伯语。阿拉伯语采用从右到左的界面布局。
+## Languages
 
-## 从源码运行
+FetchDock follows your system’s preferred language, with English as the fallback. Use **Settings → Language** to change it. Available languages are Arabic, English, French, German, Hindi, Japanese, Portuguese, Russian, Simplified Chinese, and Spanish. Arabic uses a right-to-left layout.
 
-需要 Node.js 22 或更新版本、npm 和 Rust stable。
+## Run from source
+
+Install Node.js 22 or later, npm, Rust stable, and the platform prerequisites below.
 
 ```sh
 git clone https://github.com/sliencio/fetchdock.git
@@ -42,16 +42,22 @@ npm ci
 npm run tauri -- dev
 ```
 
-## 打包
+## Build installers
 
-| 平台 | 命令 | 输出目录 |
+| Platform | Command | Output |
 | --- | --- | --- |
-| macOS，当前机器架构 | `./scripts/package-mac.sh` | `package/macos/`，DMG 和 APP |
-| macOS，Apple Silicon 与 Intel 通用 | `./scripts/package-mac.sh universal` | `package/macos/`，通用 DMG 和 APP |
-| Windows | `scripts\package-win.bat` | `package\windows\`，NSIS 安装包 |
+| macOS, native architecture | `./scripts/package-mac.sh` | DMG and APP in `package/macos/` |
+| macOS, Apple Silicon and Intel | `./scripts/package-mac.sh universal` | Universal DMG and APP in `package/macos/` |
+| Windows | `scripts\package-win.bat` | NSIS installer in `package\windows\` |
 
-macOS 需要 Command Line Tools。脚本默认使用本地临时签名。Windows 需要 MSVC Rust 工具链、Visual Studio Build Tools 的「使用 C++ 的桌面开发」组件及 WebView2。每次打包会先清理对应平台的旧构建产物。
+On macOS, install Xcode Command Line Tools. Local builds use ad-hoc signing by default. On Windows, install the Rust MSVC toolchain, Visual Studio Build Tools with Desktop development with C++, and WebView2. Each script clears old packages for its platform before building.
 
-## 问题反馈
+### GitHub Actions
 
-欢迎大家提 Issue，报告问题、建议新功能，或分享你希望支持的下载来源。报告问题时，建议附上操作系统、应用版本、复现步骤及错误截图。截图和链接可以先遮掉令牌及其他私有信息。 [提交 Issue](https://github.com/sliencio/fetchdock/issues/new) · [查看已有 Issues](https://github.com/sliencio/fetchdock/issues)
+Open **Actions → Package and release → Run workflow** to build the macOS universal DMG and Windows x64 installer in parallel. Both packages are available as workflow artifacts. Enable **Publish Release** to publish them together with a SHA-256 checksum file. You can enter release notes when running the workflow.
+
+Pushing a version tag such as `v0.3.0` also builds and publishes a release when it matches the app version. Before tagging a new version, update `package.json` and `package-lock.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+## Feedback
+
+Issues are welcome. Share bugs, ideas, or download sources you would like FetchDock to support. For bug reports, include your operating system, FetchDock version, and steps to reproduce. Remove tokens and other private data from screenshots and links before posting. [Open an issue](https://github.com/sliencio/fetchdock/issues/new) · [Browse issues](https://github.com/sliencio/fetchdock/issues)
