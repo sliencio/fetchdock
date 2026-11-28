@@ -27,6 +27,10 @@ Open **Direct downloads** and add an HTTP(S) file URL. You can download a single
 
 Repositories, direct links, and the download folder are saved locally. Saved URLs include their query parameters. If a cloud storage page requires browser sign-in or a download button, first obtain the actual file URL in your browser.
 
+## Updates
+
+Select **Check for updates** to compare your installed version with the latest stable FetchDock release on GitHub. If a newer signed build is available, select **Install update** to install it and reopen the app. If the release only has regular installers, FetchDock opens the release page instead. Install version 0.4.0 or later manually once to get the updater.
+
 ## Languages
 
 FetchDock follows your system’s preferred language, with English as the fallback. Use **Settings → Language** to change it. Available languages are Arabic, English, French, German, Hindi, Japanese, Portuguese, Russian, Simplified Chinese, and Spanish. Arabic uses a right-to-left layout.
@@ -54,9 +58,11 @@ On macOS, install Xcode Command Line Tools. Local builds use ad-hoc signing by d
 
 ### GitHub Actions
 
-Open **Actions → Package and release → Run workflow** to build the macOS universal DMG and Windows x64 installer in parallel. Both packages are available as workflow artifacts. Enable **Publish Release** to publish them together with a SHA-256 checksum file. You can enter release notes when running the workflow.
+Open **Actions → Package and release → Run workflow** to build the macOS universal DMG and Windows x64 installer in parallel. Both packages are available as workflow artifacts. Enable **Publish Release** to publish them together with the signed update assets, `latest.json`, and SHA-256 checksums. You can enter release notes when running the workflow.
 
 Pushing a version tag such as `v0.3.0` also builds and publishes a release when it matches the app version. Before tagging a new version, update `package.json` and `package-lock.json`, `src-tauri/Cargo.toml` and `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`.
+
+Official CI builds use the `FETCHDOCK_UPDATE_SIGNING_KEY` repository secret. If your signing key has a password, set `FETCHDOCK_UPDATE_SIGNING_PASSWORD` as well. Keep the same signing key for future releases so installed copies can verify updates. Local scripts create signed update assets when `TAURI_SIGNING_PRIVATE_KEY` is set.
 
 ## Feedback
 

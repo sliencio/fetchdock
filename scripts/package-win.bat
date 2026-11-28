@@ -14,9 +14,15 @@ if exist "%BUNDLE_DIR%\" goto :fail
 mkdir "%OUTPUT%" || goto :fail
 
 call npm.cmd ci || goto :fail
-call npm.cmd run tauri -- build --bundles nsis || goto :fail
+set "UPDATER_CONFIG="
+if defined TAURI_SIGNING_PRIVATE_KEY set "UPDATER_CONFIG=--config src-tauri/tauri.updater.conf.json"
+call npm.cmd run tauri -- build --bundles nsis %UPDATER_CONFIG% || goto :fail
 if not exist "%BUNDLE_DIR%\nsis\*.exe" goto :fail
 copy /y "%BUNDLE_DIR%\nsis\*.exe" "%OUTPUT%\" >nul || goto :fail
+if defined TAURI_SIGNING_PRIVATE_KEY (
+  if not exist "%BUNDLE_DIR%\nsis\*.exe.sig" goto :fail
+  copy /y "%BUNDLE_DIR%\nsis\*.exe.sig" "%OUTPUT%\" >nul || goto :fail
+)
 echo Packages: "%OUTPUT%"
 popd
 exit /b 0

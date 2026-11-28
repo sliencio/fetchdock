@@ -29,6 +29,10 @@ FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以�
 
 应用会记住仓库、直链和保存目录。带查询参数的直链会按完整地址保存在本机。需要网页登录或点击按钮的网盘分享页，请先在浏览器获取实际文件地址。
 
+## 应用更新
+
+点「检查更新」，FetchDock 会查询 GitHub 上的最新正式版本。有新版签名更新包时，可点「立即更新」，安装后会重新打开应用。只有普通安装包的 Release 会提供 GitHub 下载入口。首次需手动安装 0.4.0 或更新版本，之后才能在应用内更新。
+
 ## 界面语言
 
 首次运行会检测系统首选语言，未匹配时使用英语。打开「设置 → 语言」可手动切换或恢复跟随系统，选择会保存在本机。
@@ -58,9 +62,11 @@ macOS 需要 Command Line Tools。脚本默认使用本地临时签名。Windows
 
 ### GitHub Actions
 
-在 **Actions → Package and release → Run workflow** 手动运行，会并行构建 macOS 通用 DMG 和 Windows x64 安装包。打包结果可从运行记录的 Artifacts 下载。开启 **Publish Release** 后，构建成功时会同时发布两个安装包和 SHA-256 校验文件。
+在 **Actions → Package and release → Run workflow** 手动运行，会并行构建 macOS 通用 DMG 和 Windows x64 安装包。打包结果可从运行记录的 Artifacts 下载。开启 **Publish Release** 后，构建成功时会同时发布两个安装包、签名更新产物、`latest.json` 和 SHA-256 校验文件。
 
 推送与应用版本一致的标签（例如 `v0.3.0`）也会触发构建与发布。发布新版本前，请同步更新 npm 和 Cargo 的版本及锁文件，以及 `src-tauri/tauri.conf.json`。
+
+官方 CI 使用仓库密钥 `FETCHDOCK_UPDATE_SIGNING_KEY` 签名。如果签名私钥有密码，还需配置 `FETCHDOCK_UPDATE_SIGNING_PASSWORD`。后续版本应使用同一把签名密钥，已经安装的版本才能验证更新。本地打包脚本在设置 `TAURI_SIGNING_PRIVATE_KEY` 时也会生成签名更新产物。
 
 ## 问题反馈
 

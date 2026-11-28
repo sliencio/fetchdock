@@ -61,6 +61,9 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Build universal DMG
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.FETCHDOCK_UPDATE_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.FETCHDOCK_UPDATE_SIGNING_PASSWORD }}
         run: ./scripts/package-mac.sh universal
       - name: Verify architectures and disk image
         run: |
@@ -75,7 +78,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: fetchdock-macos
-          path: package/macos/*.dmg
+          path: |
+            package/macos/*.dmg
+            package/macos/*.app.tar.gz
+            package/macos/*.app.tar.gz.sig
           if-no-files-found: error
 
   windows:
@@ -89,18 +95,51 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Build NSIS installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.FETCHDOCK_UPDATE_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.FETCHDOCK_UPDATE_SIGNING_PASSWORD }}
         shell: cmd
         run: call scripts\package-win.bat
       - uses: actions/upload-artifact@v4
         with:
           name: fetchdock-windows
-          path: package/windows/*.exe
+          path: |
+            package/windows/*.exe
+            package/windows/*.exe.sig
+          if-no-files-found: error
+
+  assemble:
+    name: Assemble signed update metadata
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fetchdock-*
+          path: release
+          merge-multiple: true
+      - name: Generate update manifest and checksums
+        env:
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+        shell: bash
+        run: |
+          node scripts/update-manifest.mjs release "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+          cd release
+          sha256sum -- *.dmg *.exe *.app.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fetchdock-release
+          path: release/
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
     if: ${{ github.ref_type == 'tag' || inputs.publish }}
-    needs: [version, macos, windows]
+    needs: [version, assemble]
     runs-on: ubuntu-latest
     concurrency:
       group: fetchdock-release-${{ needs.version.outputs.tag }}
@@ -110,10 +149,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: fetchdock-*
+          name: fetchdock-release
           path: release
-          merge-multiple: true
-      - name: Create checksums and publish
+      - name: Publish the installers and update manifest
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -123,15 +161,6 @@ jobs:
           RELEASE_NOTES: ${{ inputs.release_notes }}
         shell: bash
         run: |
-          shopt -s nullglob
-          dmgs=(*.dmg)
-          installers=(*.exe)
-          if (( ${#dmgs[@]} != 1 || ${#installers[@]} != 1 )); then
-            echo 'Expected one macOS DMG and one Windows installer.' >&2
-            exit 1
-          fi
-          sha256sum -- "${dmgs[@]}" "${installers[@]}" > SHA256SUMS.txt
-
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists. Use a new version." >&2
             exit 1
@@ -162,5 +191,5 @@ jobs:
           if [[ "$RELEASE_TAG" == *-* ]]; then
             flags+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" "${dmgs[@]}" "${installers[@]}" SHA256SUMS.txt \
+          gh release create "$RELEASE_TAG" ./* \
             --target "$SOURCE_SHA" --title "FetchDock $RELEASE_TAG" --notes-file "$notes" "${flags[@]}"

@@ -77,5 +77,13 @@
   "errorOpen": "Could not open the link or folder.",
   "errorAssetMissing": "This asset is no longer available. Refresh the release and try again.",
   "releaseUpdated": "Updated {date}",
-  "releasePublished": "Published {date}"
+  "releasePublished": "Published {date}",
+  "checkUpdate": "Check for updates",
+  "updateCurrent": "FetchDock is up to date.",
+  "updateAvailable": "FetchDock v{version} is available.",
+  "updateManual": "Download the installer from GitHub Releases.",
+  "installUpdate": "Install update",
+  "updateInstalling": "Installing update…",
+  "errorUpdateCheck": "Could not check for updates.",
+  "errorUpdateInstall": "Could not install the update."
 }

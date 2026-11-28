@@ -41,11 +41,14 @@ if [[ "$ARCH" == universal ]]; then
   rustup target add aarch64-apple-darwin x86_64-apple-darwin
 fi
 npm ci
-if [[ "$ARCH" == universal ]]; then
-  npm run tauri -- build --bundles app "${TARGET_ARGS[@]}"
-else
-  npm run tauri -- build --bundles app
+BUILD_ARGS=(--bundles app)
+if [[ "${1:-native}" == universal ]]; then
+  BUILD_ARGS+=("${TARGET_ARGS[@]}")
 fi
+if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+  BUILD_ARGS+=(--config src-tauri/tauri.updater.conf.json)
+fi
+npm run tauri -- build "${BUILD_ARGS[@]}"
 
 APP_NAME="$(node -p 'require("./src-tauri/tauri.conf.json").productName')"
 APP="$BUNDLE_DIR/macos/$APP_NAME.app"
@@ -68,4 +71,7 @@ hdiutil makehybrid -quiet -hfs -hfs-volume-name "$APP_NAME" \
   -o "$STAGE/installer" "$STAGE/contents"
 hdiutil convert -quiet "$STAGE/installer.dmg" -format UDZO \
   -o "$OUTPUT/${APP_NAME}_${VERSION}_${ARCH}.dmg"
+if [[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ]]; then
+  cp "$BUNDLE_DIR/macos/$APP_NAME.app.tar.gz" "$BUNDLE_DIR/macos/$APP_NAME.app.tar.gz.sig" "$OUTPUT/"
+fi
 printf 'Packages: %s\n' "$OUTPUT"

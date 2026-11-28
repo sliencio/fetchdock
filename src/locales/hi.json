@@ -77,5 +77,13 @@
   "errorOpen": "लिंक या फ़ोल्डर नहीं खोला जा सका।",
   "errorAssetMissing": "यह फ़ाइल अब उपलब्ध नहीं है। रिलीज़ रीफ़्रेश करके फिर कोशिश करें।",
   "releaseUpdated": "अपडेट किया गया {date}",
-  "releasePublished": "प्रकाशित किया गया {date}"
+  "releasePublished": "प्रकाशित किया गया {date}",
+  "checkUpdate": "अपडेट जाँचें",
+  "updateCurrent": "FetchDock का नवीनतम संस्करण पहले से है।",
+  "updateAvailable": "FetchDock v{version} उपलब्ध है।",
+  "updateManual": "GitHub Releases से इंस्टॉलर डाउनलोड करें।",
+  "installUpdate": "अपडेट इंस्टॉल करें",
+  "updateInstalling": "अपडेट इंस्टॉल हो रहा है…",
+  "errorUpdateCheck": "अपडेट की जाँच नहीं हो सकी।",
+  "errorUpdateInstall": "अपडेट इंस्टॉल नहीं हो सका।"
 }

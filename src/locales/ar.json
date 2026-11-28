@@ -77,5 +77,13 @@
   "errorOpen": "تعذّر فتح الرابط أو المجلد.",
   "errorAssetMissing": "لم يعد هذا الملف متاحًا. حدّث الإصدار وحاول مجددًا.",
   "releaseUpdated": "حُدّث في {date}",
-  "releasePublished": "نُشر في {date}"
+  "releasePublished": "نُشر في {date}",
+  "checkUpdate": "التحقق من التحديثات",
+  "updateCurrent": "FetchDock محدّث بالفعل.",
+  "updateAvailable": "يتوفر FetchDock v{version}.",
+  "updateManual": "نزّل برنامج التثبيت من GitHub Releases.",
+  "installUpdate": "تثبيت التحديث",
+  "updateInstalling": "جارٍ تثبيت التحديث…",
+  "errorUpdateCheck": "تعذّر التحقق من التحديثات.",
+  "errorUpdateInstall": "تعذّر تثبيت التحديث."
 }

@@ -136,3 +136,6 @@ dialog input[type=checkbox] { accent-color: var(--accent); }
 @media (max-width: 780px) { .release-asset { grid-template-columns: 24px minmax(0, 1fr) 55px minmax(0, 58px) 34px; } }
 
 .app-version { font-variant-numeric: tabular-nums; text-align: match-parent; }
+
+.header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.update-status > progress { margin-bottom: 12px; }

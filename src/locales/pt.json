@@ -77,5 +77,13 @@
   "errorOpen": "Não foi possível abrir o link ou a pasta.",
   "errorAssetMissing": "Este arquivo não está mais disponível. Atualize a versão e tente novamente.",
   "releaseUpdated": "Atualizado em {date}",
-  "releasePublished": "Publicado em {date}"
+  "releasePublished": "Publicado em {date}",
+  "checkUpdate": "Verificar atualizações",
+  "updateCurrent": "O FetchDock está atualizado.",
+  "updateAvailable": "O FetchDock v{version} está disponível.",
+  "updateManual": "Baixe o instalador no GitHub Releases.",
+  "installUpdate": "Instalar atualização",
+  "updateInstalling": "Instalando atualização…",
+  "errorUpdateCheck": "Não foi possível verificar atualizações.",
+  "errorUpdateInstall": "Não foi possível instalar a atualização."
 }

@@ -77,5 +77,13 @@
   "errorOpen": "Link oder Ordner konnte nicht geöffnet werden.",
   "errorAssetMissing": "Diese Datei ist nicht mehr verfügbar. Aktualisiere die Version und versuche es erneut.",
   "releaseUpdated": "Aktualisiert am {date}",
-  "releasePublished": "Veröffentlicht am {date}"
+  "releasePublished": "Veröffentlicht am {date}",
+  "checkUpdate": "Nach Updates suchen",
+  "updateCurrent": "FetchDock ist auf dem neuesten Stand.",
+  "updateAvailable": "FetchDock v{version} ist verfügbar.",
+  "updateManual": "Installationsdatei von GitHub Releases herunterladen.",
+  "installUpdate": "Update installieren",
+  "updateInstalling": "Update wird installiert…",
+  "errorUpdateCheck": "Updates konnten nicht gesucht werden.",
+  "errorUpdateInstall": "Das Update konnte nicht installiert werden."
 }

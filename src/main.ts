@@ -41,6 +41,8 @@ interface Progress {
   total: number | null;
   error: string | null;
 }
+interface AvailableUpdate { version: string; releaseUrl: string; canInstall: boolean }
+interface UpdateProgress { received: number; total: number | null }
 interface AssetSelection { releaseId: number; assetId: number }
 interface RepositoryDownload { repo: Repo; selection?: AssetSelection }
 interface DownloadResult { directory: string; succeeded: number; failed: number; release: Release }
@@ -69,6 +71,7 @@ let batchSummary: { success: number; failed: number } | undefined;
 let busy = false;
 let initialized = false;
 let appVersion: string | undefined;
+let checkingUpdate = false;
 let configError = '';
 let sessionTokenSet = false;
 
@@ -167,7 +170,10 @@ function render() {
       <main>
         <header class="topbar">
           <div class="crumb">${view === 'links' ? `${linkIcon}<span>${tr('directLinks')}</span>` : `${github}<span>GitHub</span>${repo ? `${chevron}<span>${safe(slug(repo))}</span>` : ''}`}</div>
-          <button class="button secondary location" data-action="choose" ${disabled ? 'disabled' : ''}>${folder}<span>${tr('settings')}</span></button>
+          <div class="header-actions">
+            <button class="button secondary location" data-action="check-update" ${disabled || checkingUpdate ? 'disabled' : ''}>${refresh}<span>${tr('checkUpdate')}</span></button>
+            <button class="button secondary location" data-action="choose" ${disabled ? 'disabled' : ''}>${folder}<span>${tr('settings')}</span></button>
+          </div>
         </header>
         <div class="content">
           ${configError ? `<div class="notice" role="alert">${triangle}<span>${safe(readableError(configError))}</span></div>` : ''}
@@ -434,6 +440,74 @@ function addDialog() {
   });
 }
 
+async function checkUpdateDialog() {
+  if (checkingUpdate || busy || active !== undefined) return;
+  checkingUpdate = true;
+  const dialog = showDialog(t('checkUpdate'), '<div class="update-status" role="status"></div>');
+  const content = dialog.querySelector<HTMLDivElement>('.update-status')!;
+  content.textContent = t('checking');
+  try {
+    const update = await invoke<AvailableUpdate | null>('check_app_update');
+    if (!dialog.open || !content.isConnected) return;
+    if (!update) {
+      content.textContent = t('updateCurrent');
+      return;
+    }
+    content.innerHTML = `<p>${tr('updateAvailable', { version: update.version })}</p>
+      ${update.canInstall ? '' : `<p class="token-hint">${tr('updateManual')}</p>`}
+      <p class="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="button primary" id="update-action">${update.canInstall ? download : arrow}
+          ${tr(update.canInstall ? 'installUpdate' : 'viewRelease')}
+        </button>
+      </div>`;
+    const action = content.querySelector<HTMLButtonElement>('#update-action')!;
+    const message = content.querySelector<HTMLParagraphElement>('.form-error')!;
+    action.addEventListener('click', async () => {
+      message.textContent = '';
+      if (!update.canInstall) {
+        await invoke('open_release', { url: update.releaseUrl }).catch(error => {
+          message.textContent = readableError(error);
+        });
+        return;
+      }
+      action.disabled = true;
+      const cancel = (event: Event) => event.preventDefault();
+      dialog.addEventListener('cancel', cancel);
+      const close = dialog.querySelector<HTMLButtonElement>('[data-action=close]')!;
+      close.disabled = true;
+      const progress = document.createElement('progress');
+      progress.max = 100;
+      progress.setAttribute('aria-label', t('progress'));
+      content.prepend(progress);
+      const onProgress = new Channel<UpdateProgress>();
+      onProgress.onmessage = value => {
+        if (value.total === 0) {
+          progress.value = 100;
+          action.textContent = t('updateInstalling');
+        } else if (value.total) {
+          progress.value = Math.min(100, 100 * value.received / value.total);
+        }
+      };
+      action.textContent = t('downloading');
+      try {
+        await invoke('install_app_update', { onProgress });
+      } catch (error) {
+        message.textContent = readableError(error);
+        progress.remove();
+        action.textContent = t('installUpdate');
+        action.disabled = false;
+        close.disabled = false;
+        dialog.removeEventListener('cancel', cancel);
+      }
+    });
+  } catch (error) {
+    content.textContent = readableError(error);
+  } finally {
+    checkingUpdate = false;
+  }
+}
+
 function settingsDialog() {
   let nextDirectory = settings.directory;
   const dialog = showDialog(t('settings'), `
@@ -602,6 +676,7 @@ document.addEventListener('click', async event => {
     }
     case 'add': addDialog(); break;
     case 'choose': settingsDialog(); break;
+    case 'check-update': void checkUpdateDialog(); break;
     case 'close': modal.close(); break;
     case 'select': {
       selected = action.dataset.id;

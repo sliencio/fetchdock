@@ -16,6 +16,7 @@ use std::{
 };
 use tauri::{ipc::Channel, AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 use tempfile::NamedTempFile;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use url::Url;
@@ -854,6 +855,145 @@ fn open_release(app: AppHandle, url: String) -> Result<()> {
         .map_err(|e| format!("errorOpen|{e}"))
 }
 
+#[derive(Default)]
+struct PendingUpdate(Mutex<Option<Update>>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AvailableUpdate {
+    version: String,
+    release_url: String,
+    can_install: bool,
+}
+
+const UPDATE_OWNER: &str = "sliencio";
+const UPDATE_REPO: &str = "fetchdock";
+
+#[tauri::command]
+async fn check_app_update(
+    app: AppHandle,
+    client: State<'_, Client>,
+    pending: State<'_, PendingUpdate>,
+) -> Result<Option<AvailableUpdate>> {
+    pending.0.lock().map_err(|_| "errorUpdateCheck")?.take();
+    let release = fetch_release(
+        &client,
+        &Repo {
+            owner: UPDATE_OWNER.into(),
+            name: UPDATE_REPO.into(),
+        },
+        None,
+        false,
+        None,
+    )
+    .await?;
+    let version = semver::Version::parse(release.tag.strip_prefix('v').unwrap_or(&release.tag))
+        .map_err(|_| "errorUpdateCheck")?;
+    if version <= app.package_info().version || !version.pre.is_empty() {
+        return Ok(None);
+    }
+
+    let mut available = AvailableUpdate {
+        version: version.to_string(),
+        release_url: release.url,
+        can_install: false,
+    };
+    if !cfg!(any(
+        target_os = "macos",
+        all(target_os = "windows", target_arch = "x86_64")
+    )) || !release
+        .assets
+        .iter()
+        .any(|asset| asset.name == "latest.json")
+    {
+        return Ok(Some(available));
+    }
+    let mut endpoint = Url::parse("https://github.com/").map_err(|_| "errorUpdateCheck")?;
+    endpoint
+        .path_segments_mut()
+        .map_err(|_| "errorUpdateCheck")?
+        .pop_if_empty()
+        .extend([
+            UPDATE_OWNER,
+            UPDATE_REPO,
+            "releases",
+            "download",
+            &release.tag,
+            "latest.json",
+        ]);
+    let updater = app
+        .updater_builder()
+        .endpoints(vec![endpoint])
+        .map_err(|_| "errorUpdateCheck")?
+        .timeout(Duration::from_secs(40))
+        .build()
+        .map_err(|error| format!("errorUpdateCheck|{error}"))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| format!("errorUpdateCheck|{error}"))?
+        .ok_or("errorUpdateCheck")?;
+    if update.version != available.version
+        || update.download_url.scheme() != "https"
+        || update.download_url.host_str() != Some("github.com")
+        || !update.download_url.path().starts_with(&format!(
+            "/{UPDATE_OWNER}/{UPDATE_REPO}/releases/download/{}/",
+            release.tag
+        ))
+    {
+        return Err("errorUpdateCheck".into());
+    }
+    *pending.0.lock().map_err(|_| "errorUpdateCheck")? = Some(update);
+    available.can_install = true;
+    Ok(Some(available))
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    received: u64,
+    total: Option<u64>,
+}
+
+#[tauri::command]
+async fn install_app_update(
+    app: AppHandle,
+    pending: State<'_, PendingUpdate>,
+    on_progress: Channel<UpdateProgress>,
+) -> Result<()> {
+    let update = pending
+        .0
+        .lock()
+        .map_err(|_| "errorUpdateInstall")?
+        .take()
+        .ok_or("errorUpdateInstall")?;
+    let mut received = 0;
+    let mut last_update = Instant::now();
+    let download_progress = on_progress.clone();
+    if let Err(error) = update
+        .download_and_install(
+            |bytes, total| {
+                received += bytes as u64;
+                if last_update.elapsed() >= Duration::from_millis(125) {
+                    last_update = Instant::now();
+                    let _ = download_progress.send(UpdateProgress { received, total });
+                }
+            },
+            || {
+                let _ = on_progress.send(UpdateProgress {
+                    received: 0,
+                    total: Some(0),
+                });
+            },
+        )
+        .await
+    {
+        *pending.0.lock().map_err(|_| "errorUpdateInstall")? = Some(update);
+        return Err(format!("errorUpdateInstall|{error}"));
+    }
+    app.restart();
+}
+
 fn http_client() -> reqwest::Result<Client> {
     Client::builder()
         .user_agent(concat!(
@@ -890,12 +1030,14 @@ fn main() {
     let client = http_client().expect("Could not initialize HTTP client");
     tauri::Builder::default()
         .manage(client)
+        .manage(PendingUpdate::default())
         .manage(DirectClient(
             direct_client().expect("Could not initialize direct downloads"),
         ))
         .manage(SessionToken::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             parse_repo,
             parse_link,
@@ -903,6 +1045,8 @@ fn main() {
             load_settings,
             save_settings,
             set_session_token,
+            check_app_update,
+            install_app_update,
             latest_release,
             download_release,
             open_directory,

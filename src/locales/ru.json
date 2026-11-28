@@ -77,5 +77,13 @@
   "errorOpen": "Не удалось открыть ссылку или папку.",
   "errorAssetMissing": "Файл больше недоступен. Обновите релиз и повторите попытку.",
   "releaseUpdated": "Обновлено {date}",
-  "releasePublished": "Опубликовано {date}"
+  "releasePublished": "Опубликовано {date}",
+  "checkUpdate": "Проверить обновления",
+  "updateCurrent": "Установлена актуальная версия FetchDock.",
+  "updateAvailable": "Доступен FetchDock v{version}.",
+  "updateManual": "Загрузите установщик из GitHub Releases.",
+  "installUpdate": "Установить обновление",
+  "updateInstalling": "Установка обновления…",
+  "errorUpdateCheck": "Не удалось проверить обновления.",
+  "errorUpdateInstall": "Не удалось установить обновление."
 }

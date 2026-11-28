@@ -77,5 +77,13 @@
   "errorOpen": "リンクまたはフォルダーを開けませんでした。",
   "errorAssetMissing": "このファイルは利用できなくなりました。リリース情報を更新して再試行してください。",
   "releaseUpdated": "更新日時 {date}",
-  "releasePublished": "公開日時 {date}"
+  "releasePublished": "公開日時 {date}",
+  "checkUpdate": "更新を確認",
+  "updateCurrent": "FetchDock は最新です。",
+  "updateAvailable": "FetchDock v{version} が利用できます。",
+  "updateManual": "GitHub Releases からインストーラーをダウンロードしてください。",
+  "installUpdate": "更新をインストール",
+  "updateInstalling": "更新をインストール中…",
+  "errorUpdateCheck": "更新を確認できませんでした。",
+  "errorUpdateInstall": "更新をインストールできませんでした。"
 }

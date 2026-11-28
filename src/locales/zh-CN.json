@@ -77,5 +77,13 @@
   "errorOpen": "无法打开链接或目录。",
   "errorAssetMissing": "此附件已不可用，请刷新版本后重试。",
   "releaseUpdated": "更新于 {date}",
-  "releasePublished": "发布于 {date}"
+  "releasePublished": "发布于 {date}",
+  "checkUpdate": "检查更新",
+  "updateCurrent": "FetchDock 已是最新版本。",
+  "updateAvailable": "FetchDock v{version} 已可更新。",
+  "updateManual": "请从 GitHub Release 下载安装包。",
+  "installUpdate": "立即更新",
+  "updateInstalling": "正在安装更新…",
+  "errorUpdateCheck": "无法检查更新。",
+  "errorUpdateInstall": "无法安装更新。"
 }
