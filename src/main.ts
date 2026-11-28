@@ -55,6 +55,8 @@ interface RepositoryState {
   progress?: Map<number, Progress>;
   result?: DownloadResult;
   request?: number;
+  activeAll?: boolean;
+  activeAssets?: Set<number>;
 }
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
@@ -62,12 +64,22 @@ const modal = document.querySelector<HTMLDialogElement>('#dialog')!;
 const states = new Map<string, RepositoryState>();
 let settings: Settings = { repos: [], links: [], directory: '', includeSource: false };
 let view: 'repos' | 'links' = 'repos';
-const directStates = new Map<string, { progress?: Progress; directory?: string; error?: string }>();
+interface DirectState { progress?: Progress; directory?: string; error?: string; running?: boolean }
+const directStates = new Map<string, DirectState>();
 let selected: string | undefined;
-let active: string | undefined;
-let activeAsset: number | undefined;
-let totalBatch = 0;
-let finishedBatch = 0;
+// Downloads run independently of each other; `running` counts every one in flight.
+let running = 0;
+const batches: { repos?: { total: number; finished: number }; links?: { total: number; finished: number } } = {};
+const repoBusy = (state: RepositoryState) => !!state.activeAll || (state.activeAssets?.size ?? 0) > 0;
+const batchLabel = (batch: { total: number; finished: number }) =>
+  tr('downloadBatch', { current: Math.min(batch.finished + 1, batch.total), total: batch.total });
+
+async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) await worker(items[next++]!);
+  }));
+}
 let batchSummary: { success: number; failed: number } | undefined;
 let busy = false;
 let initialized = false;
@@ -136,8 +148,8 @@ function render() {
   const repo = selectedRepo();
   const state = repo ? stateFor(repo) : undefined;
   const release = state?.release;
-  const downloading = active !== undefined;
-  const disabled = !initialized || busy || downloading;
+  const disabled = !initialized || busy;
+  const locked = disabled || running > 0;
   root.innerHTML = `
     <div class="shell">
       <aside class="sidebar">
@@ -154,7 +166,7 @@ function render() {
             const value = stateFor(item);
             return `<button class="repo ${selected === id ? 'current' : ''}" data-action="select" data-id="${safe(id)}" aria-current="${selected === id ? 'true' : 'false'}">
               <span class="repo-icon">${github}</span><span class="repo-label"><strong>${safe(item.name)}</strong><small>${safe(item.owner)}</small></span>
-              ${active === id ? `<span class="mini-spin" aria-label="${tr('downloading')}"></span>` : value.result?.failed === 0 ? `<span class="repo-done">${check}</span>` : chevron}
+              ${repoBusy(value) ? `<span class="mini-spin" aria-label="${tr('downloading')}"></span>` : value.result?.failed === 0 ? `<span class="repo-done">${check}</span>` : chevron}
             </button>`;
           }).join('')}
           ${settings.repos.length ? '' : `<p class="repo-empty">${tr('noRepos')}</p>`}
@@ -163,8 +175,8 @@ function render() {
         ` : '<div class="sidebar-gap"></div>'}
         <div class="sidebar-foot">
           ${view === 'repos'
-            ? `<button class="button secondary batch" data-action="all" ${!settings.repos.length || disabled ? 'disabled' : ''}>${layers}${active !== 'direct' && totalBatch ? tr('downloadBatch', { current: finishedBatch + 1, total: totalBatch }) : t('downloadRepos')}</button>`
-            : `<button class="button secondary batch" data-action="all-links" ${!settings.links.length || disabled ? 'disabled' : ''}>${layers}${active === 'direct' && totalBatch ? tr('downloadBatch', { current: finishedBatch + 1, total: totalBatch }) : t('downloadLinks')}</button>`}
+            ? `<button class="button secondary batch" data-action="all" ${!settings.repos.length || disabled || batches.repos ? 'disabled' : ''}>${layers}${batches.repos ? batchLabel(batches.repos) : t('downloadRepos')}</button>`
+            : `<button class="button secondary batch" data-action="all-links" ${!settings.links.length || disabled || batches.links ? 'disabled' : ''}>${layers}${batches.links ? batchLabel(batches.links) : t('downloadLinks')}</button>`}
           ${batchSummary ? `<p class="batch-summary" role="status">${tr('result', batchSummary)}</p>` : ''}
         </div>
       </aside>
@@ -172,8 +184,8 @@ function render() {
         <header class="topbar">
           <div class="crumb">${view === 'links' ? `${linkIcon}<span>${tr('directLinks')}</span>` : `${github}<span>GitHub</span>${repo ? `${chevron}<span>${safe(slug(repo))}</span>` : ''}`}</div>
           <div class="header-actions">
-            <button class="button secondary location" data-action="check-update" ${disabled || checkingUpdate ? 'disabled' : ''}>${refresh}<span>${tr('checkUpdate')}</span></button>
-            <button class="button secondary location" data-action="choose" ${disabled ? 'disabled' : ''}>${folder}<span>${tr('settings')}</span></button>
+            <button class="button secondary location" data-action="check-update" ${locked || checkingUpdate ? 'disabled' : ''}>${refresh}<span>${tr('checkUpdate')}</span></button>
+            <button class="button secondary location" data-action="choose" ${locked ? 'disabled' : ''}>${folder}<span>${tr('settings')}</span></button>
           </div>
         </header>
         <div class="content">
@@ -186,7 +198,7 @@ function render() {
             <div id="direct-list"></div>
           ` : repo && state ? `
             <div class="title-row"><div><h1>${safe(repo.name)}</h1><p>${safe(repo.owner)}</p></div>
-              <button class="icon-button" data-action="delete" aria-label="${tr('deleteRepo')}" title="${tr('deleteRepo')}" ${disabled ? 'disabled' : ''}>${trash}</button>
+              <button class="icon-button" data-action="delete" aria-label="${tr('deleteRepo')}" title="${tr('deleteRepo')}" ${disabled || repoBusy(state) ? 'disabled' : ''}>${trash}</button>
             </div>
             <section class="release-card">
               <span class="release-icon">${tag}</span>
@@ -196,7 +208,7 @@ function render() {
                 ${release ? `<p><code>${safe(release.tag)}</code>${releaseTimestamp(release)}</p>` : ''}
               </div>
               <div class="release-actions">
-                <button class="icon-button" data-action="refresh" aria-label="${tr('refresh')}" title="${tr('refresh')}" ${disabled || state.loading ? 'disabled' : ''}>${refresh}</button>
+                <button class="icon-button" data-action="refresh" aria-label="${tr('refresh')}" title="${tr('refresh')}" ${disabled || state.loading || repoBusy(state) ? 'disabled' : ''}>${refresh}</button>
                 ${release ? `<button class="icon-button" data-action="release" aria-label="${tr('viewRelease')}" title="${tr('viewRelease')}">${arrow}</button>` : ''}
               </div>
             </section>
@@ -204,7 +216,7 @@ function render() {
             <section class="assets">
               <div class="section-heading">
                 <h2>${tr('assets')} ${release ? `<span class="count">${new Intl.NumberFormat(language).format(release.assets.length)}</span>` : ''}</h2>
-                <button class="button primary" data-action="download" ${disabled || state.loading || !release?.assets.length ? 'disabled' : ''}>${download}${active === selected && activeAsset === undefined ? t('downloading') : t('downloadAssets')}</button>
+                <button class="button primary" data-action="download" ${disabled || state.loading || !release?.assets.length || repoBusy(state) ? 'disabled' : ''}>${download}${state.activeAll ? t('downloading') : t('downloadAssets')}</button>
               </div>
               <div id="asset-list"></div>
             </section>
@@ -232,7 +244,7 @@ function renderAssets() {
   if (!target || !repo) return;
   const state = stateFor(repo);
   const ids = new Map(state.release?.assets.map(asset => [asset.id, asset]) ?? []);
-  for (const progress of (active === key(repo) ? state.progress?.values() : undefined) ?? []) {
+  for (const progress of (repoBusy(state) ? state.progress?.values() : undefined) ?? []) {
     if (!ids.has(progress.id)) ids.set(progress.id, { id: progress.id, name: progress.name, size: progress.total });
   }
   target.innerHTML = `
@@ -248,7 +260,7 @@ function renderAssets() {
         : progress?.status === 'skipped' ? t('alreadyExists')
         : progress?.status === 'running' ? bytes(progress.received) : '';
       const action = progress?.status === 'failed' ? tr('retry') : tr('downloadFile');
-      const disabled = active !== undefined || busy || state.loading;
+      const disabled = busy || state.loading || !!state.activeAll || !!state.activeAssets?.has(asset.id);
       return `<li class="asset release-asset"><span class="asset-icon">${packageIcon}</span><div class="asset-name">
         <strong title="${safe(asset.name)}">${safe(asset.name)}</strong>
         ${progress?.error ? `<small class="asset-error">${safe(readableError(progress.error))}</small>` : ''}
@@ -266,9 +278,9 @@ function renderLinks() {
     target.innerHTML = `<div class="no-assets">${tr('noLinks')}</div>`;
     return;
   }
-  const disabled = busy || active !== undefined;
   target.innerHTML = `<ul class="asset-list">${settings.links.map((item, index) => {
     const value = directStates.get(item.url);
+    const disabled = busy || !!value?.running;
     const progress = value?.progress;
     const { title, host } = displayLink(item);
     const name = progress?.name || title;
@@ -324,17 +336,22 @@ function addLinkDialog() {
 }
 
 async function batchLinks(links: DirectLink[]) {
-  if (!links.length || active !== undefined || busy) return;
-  totalBatch = links.length > 1 ? links.length : 0;
-  finishedBatch = 0;
-  batchSummary = undefined;
+  links = links.filter(link => !directStates.get(link.url)?.running);
+  if (!links.length || busy) return;
+  const multiple = links.length > 1;
+  if (multiple) {
+    if (batches.links) return;
+    batches.links = { total: links.length, finished: 0 };
+    batchSummary = undefined;
+  }
   let failures = 0;
-  for (const link of links) {
-    active = 'direct';
-    const value: { progress?: Progress; directory?: string; error?: string } = {
+  await runPool(links, 3, async link => {
+    const value: DirectState = {
+      running: true,
       progress: { id: 0, name: displayLink(link).title, status: 'running', received: 0, total: null, error: null },
     };
     directStates.set(link.url, value);
+    running++;
     render();
     const onProgress = new Channel<Progress>();
     onProgress.onmessage = progress => {
@@ -345,16 +362,20 @@ async function batchLinks(links: DirectLink[]) {
       value.directory = await invoke<string>('download_link', {
         link, directory: settings.directory, onProgress,
       });
+      value.error = undefined;
     } catch (error) {
       value.error = errorMessage(error);
       value.progress = undefined;
       failures++;
+    } finally {
+      value.running = false;
+      running--;
+      if (multiple && batches.links) batches.links.finished++;
+      render();
     }
-    finishedBatch++;
-  }
-  active = undefined;
-  totalBatch = 0;
-  if (links.length > 1) batchSummary = { success: links.length - failures, failed: failures };
+  });
+  batches.links = undefined;
+  if (multiple) batchSummary = { success: links.length - failures, failed: failures };
   render();
 }
 
@@ -442,7 +463,7 @@ function addDialog() {
 }
 
 async function checkUpdateDialog() {
-  if (checkingUpdate || busy || active !== undefined) return;
+  if (checkingUpdate || busy || running > 0) return;
   checkingUpdate = true;
   const dialog = showDialog(t('checkUpdate'), '<div class="update-status" role="status"></div>');
   const content = dialog.querySelector<HTMLDivElement>('.update-status')!;
@@ -587,51 +608,67 @@ function settingsDialog() {
 }
 
 async function batch(jobs: RepositoryDownload[]) {
-  if (!jobs.length || active !== undefined || busy) return;
+  if (!jobs.length || busy) return;
   const multiple = jobs.length > 1;
-  totalBatch = multiple ? jobs.length : 0;
-  finishedBatch = 0;
-  batchSummary = undefined;
+  if (multiple) {
+    if (batches.repos) return;
+    batches.repos = { total: jobs.length, finished: 0 };
+    batchSummary = undefined;
+  }
   let successes = 0;
   let errors = 0;
-  for (const { repo, selection } of jobs) {
+  await runPool(jobs, multiple ? 2 : 1, async ({ repo, selection }) => {
     const state = stateFor(repo);
-    state.result = undefined;
-    state.downloadError = undefined;
-    if (selection) {
-      const asset = state.release?.assets.find(item => item.id === selection.assetId);
-      if (!asset) continue;
-      state.progress ??= new Map();
-      state.progress.set(asset.id, {
-        id: asset.id, name: asset.name, status: 'running', received: 0, total: asset.size, error: null,
-      });
-    } else {
-      state.progress = new Map();
-    }
-    active = key(repo);
-    activeAsset = selection?.assetId;
-    render();
-    const onProgress = new Channel<Progress>();
-    onProgress.onmessage = progress => {
-      state.progress?.set(progress.id, progress);
-      if (selected === key(repo)) renderAssets();
-    };
+    // A repository, or a single asset, is never downloaded twice at once.
+    const taken = selection
+      ? state.activeAll || state.activeAssets?.has(selection.assetId)
+      : repoBusy(state);
+    let started = false;
     try {
-      state.result = await invoke<DownloadResult>('download_release', {
-        repo, directory: settings.directory, includeSource: settings.includeSource, onProgress, selection,
-      });
-      state.release = state.result.release;
-      if (state.result.failed) errors++; else successes++;
-    } catch (error) {
-      state.downloadError = errorMessage(error);
-      if (selection) state.progress?.delete(selection.assetId);
-      errors++;
+      if (taken) return;
+      state.result = undefined;
+      state.downloadError = undefined;
+      if (selection) {
+        const asset = state.release?.assets.find(item => item.id === selection.assetId);
+        if (!asset) return;
+        state.progress ??= new Map();
+        state.progress.set(asset.id, {
+          id: asset.id, name: asset.name, status: 'running', received: 0, total: asset.size, error: null,
+        });
+        (state.activeAssets ??= new Set()).add(asset.id);
+      } else {
+        state.progress = new Map();
+        state.activeAll = true;
+      }
+      started = true;
+      running++;
+      render();
+      const onProgress = new Channel<Progress>();
+      onProgress.onmessage = progress => {
+        state.progress?.set(progress.id, progress);
+        if (selected === key(repo)) renderAssets();
+      };
+      try {
+        state.result = await invoke<DownloadResult>('download_release', {
+          repo, directory: settings.directory, includeSource: settings.includeSource, onProgress, selection,
+        });
+        state.release = state.result.release;
+        if (state.result.failed) errors++; else successes++;
+      } catch (error) {
+        state.downloadError = errorMessage(error);
+        if (selection) state.progress?.delete(selection.assetId);
+        errors++;
+      }
+    } finally {
+      if (started) {
+        running--;
+        if (selection) state.activeAssets?.delete(selection.assetId); else state.activeAll = false;
+      }
+      if (multiple && batches.repos) batches.repos.finished++;
+      render();
     }
-    finishedBatch++;
-  }
-  active = undefined;
-  activeAsset = undefined;
-  totalBatch = 0;
+  });
+  batches.repos = undefined;
   if (multiple) batchSummary = { success: successes, failed: errors };
   render();
 }
