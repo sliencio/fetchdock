@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-FetchDock is a desktop download manager built with Rust and Tauri 2. It can download every asset from a GitHub repository’s latest stable release and manage direct HTTP(S) file downloads.
+FetchDock is a desktop download manager built with Rust and Tauri 2. It can download every asset from the latest stable release of a GitHub, Gitee, GitLab, GitCode or Gitea repository and manage direct HTTP(S) file downloads.
 
 ![FetchDock showing GitHub release assets](docs/fetchdock.png)
 
@@ -10,16 +10,18 @@ FetchDock is a desktop download manager built with Rust and Tauri 2. It can down
 
 Get a macOS DMG or Windows installer from [GitHub Releases](https://github.com/sliencio/fetchdock/releases) when available.
 
-### GitHub releases
+### Git releases
 
-1. Open **GitHub repositories** and select **Add repository**.
-2. Paste a repository or Releases URL, or enter `owner/repo`.
+1. Open **Git repositories** and select **Add repository**.
+2. Paste a repository or Releases URL, or enter `owner/repo`. GitHub, Gitee, GitLab and GitCode URLs are detected automatically; select the service for a self-hosted GitLab, GitHub Enterprise or Gitea host.
 3. Use the download button beside an asset to download it individually. Choose **Download all assets** for one repository or **Download all repositories** in the sidebar.
-4. In **Settings**, choose a download folder and optionally include GitHub’s source archives.
+4. In **Settings**, choose a download folder and optionally include source archives where the service provides them (GitHub and GitLab).
 
 FetchDock saves an individual asset directly to your download folder. A bulk release download uses one subfolder named `<owner>-<repo>-<tag>`. When GitHub supplies a SHA-256 checksum, FetchDock verifies the file and skips any already verified copy. Files with conflicting names are saved separately. Removing a repository leaves its downloaded files on disk.
 
-For a **private repository**, create a fine-grained personal access token for that repository with **Contents: Read-only** permission. Paste it under **Settings → GitHub token**. On macOS or Windows, select **Remember token on this device** to save it in the system credential store and restore it at startup. The token is sent only to the GitHub API. [Create a GitHub token](https://github.com/settings/personal-access-tokens/new)
+For a **private repository**, create an access token for the service and paste it under **Settings → Private repositories**: a fine-grained GitHub token with **Contents: Read-only**, a Gitee or GitCode access token, a GitLab personal access token with `read_api`, or a Gitea token. On macOS or Windows, select **Remember token on this device** to save tokens in the system credential store and restore them at startup. Tokens are only sent to the service that owns the repository; release files are fetched over HTTPS, so SSH keys cannot be used for private downloads. [Create a GitHub token](https://github.com/settings/personal-access-tokens/new)
+
+Under **Settings → When closing the window**, choose whether closing the window quits FetchDock or minimizes it to the system tray on Windows and Linux. On macOS the Dock icon brings the hidden window back.
 
 ### Direct downloads
 

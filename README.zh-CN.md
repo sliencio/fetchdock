@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以批量下载 GitHub 仓库最新正式 Release 的附件，也可以管理和下载普通 HTTP(S) 文件直链。
+FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以批量下载 GitHub、Gitee、GitLab、GitCode、Gitea 仓库最新正式 Release 的附件，也可以管理和下载普通 HTTP(S) 文件直链。
 
 ![FetchDock 的 GitHub Release 附件列表](docs/fetchdock.png)
 
@@ -10,16 +10,18 @@ FetchDock 是一个用 Rust 和 Tauri 2 构建的桌面下载工具。它可以�
 
 安装包发布后，可在 [GitHub Releases](https://github.com/sliencio/fetchdock/releases) 下载。
 
-### GitHub Release
+### Git Release
 
-1. 打开「GitHub 仓库」，点击「添加仓库」。
-2. 粘贴仓库主页或 Releases 地址，也可以输入 `owner/repo`。
+1. 打开「Git 仓库」，点击「添加仓库」。
+2. 粘贴仓库主页或 Releases 地址，也可以输入 `owner/repo`。GitHub、Gitee、GitLab、GitCode 地址会自动识别；自建的 GitLab、GitHub Enterprise 或 Gitea 主机需要手动选择服务商。
 3. 点某个附件旁的下载按钮可单独下载。也可以点「下载全部附件」，或从侧栏点「下载全部仓库」。
-4. 在「下载设置」中选保存目录，也可以启用源码 ZIP 和 TAR.GZ 下载。
+4. 在「设置」中选保存目录，也可以启用源码压缩包下载（GitHub 和 GitLab 提供）。
 
 单个附件直接存到下载目录。下载全部附件时，会在下载目录下建一层 `<仓库所有者>-<仓库名>-<版本>` 子目录。GitHub 提供 SHA-256 时，FetchDock 会校验附件并复用已校验的文件。同名文件可以编号另存，移除仓库记录也会保留已下载的文件。
 
-**私有仓库**需要 GitHub 个人访问令牌。创建细粒度令牌时选择目标仓库，将 `Contents` 设为 `Read-only`，再在「设置 → GitHub 令牌」中粘贴。在 macOS 或 Windows 勾选「在此设备记住令牌」后，令牌存入系统凭据库，下次启动会自动读取。令牌仅用于 GitHub API。 [创建 GitHub 令牌](https://github.com/settings/personal-access-tokens/new)
+**私有仓库**需要对应服务商的访问令牌，在「设置 → 私有仓库访问」中填写：GitHub 可用细粒度令牌并选择目标仓库、把 `Contents` 设为 `Read-only`；Gitee 或 GitCode 填私人令牌；GitLab 用带 `read_api` 权限的个人访问令牌；Gitea 用访问令牌。在 macOS 或 Windows 勾选「在此设备记住令牌」后，令牌存入系统凭据库，下次启动会自动读取。令牌只会发送给仓库所属服务商；Release 附件通过 HTTPS 下载，因此私有下载无法使用 SSH 密钥。 [创建 GitHub 令牌](https://github.com/settings/personal-access-tokens/new)
+
+在「设置 → 关闭窗口时」可以选择关闭窗口即退出应用，或在 Windows 和 Linux 上最小化到系统托盘；macOS 下点击 Dock 图标即可恢复窗口。
 
 ### 文件直链
 

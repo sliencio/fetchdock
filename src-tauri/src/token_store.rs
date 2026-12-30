@@ -1,20 +1,23 @@
-use crate::Result;
+use crate::{Provider, Result};
 use keyring::{Entry, Error};
-use reqwest::header::HeaderValue;
-use serde::Serialize;
-use std::sync::{Arc, Mutex};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, Mutex},
+};
 use tauri::State;
 
 const STORAGE_ERROR: &str = "errorTokenStorage";
+const SERVICE: &str = "com.itcodes.github-release-downloader";
 const CAN_REMEMBER: bool = cfg!(any(target_os = "macos", target_os = "windows"));
 
 #[derive(Default)]
-pub struct SessionToken(Arc<Mutex<TokenState>>);
+pub struct SessionTokens(Arc<Mutex<TokenState>>);
 
 #[derive(Default)]
 struct TokenState {
-    value: Option<HeaderValue>,
-    remembered: bool,
+    values: HashMap<Provider, String>,
+    remembered: HashMap<Provider, bool>,
     loaded: bool,
     storage_unavailable: bool,
 }
@@ -22,103 +25,144 @@ struct TokenState {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenStatus {
-    configured: bool,
-    remembered: bool,
+    tokens: BTreeMap<&'static str, bool>,
+    remembered: BTreeMap<&'static str, bool>,
     can_remember: bool,
     storage_unavailable: bool,
 }
 
-impl SessionToken {
-    pub fn value(&self) -> Result<Option<HeaderValue>> {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUpdate {
+    provider: Provider,
+    token: Option<String>,
+    remember: bool,
+    clear: bool,
+}
+
+trait Vault {
+    fn get(&self, provider: Provider) -> Result<Option<String>>;
+    fn set(&self, provider: Provider, token: &str) -> Result<()>;
+    fn delete(&self, provider: Provider) -> Result<()>;
+}
+
+struct KeyringVault;
+
+fn entry(provider: Provider) -> Result<Entry> {
+    Entry::new(SERVICE, &format!("{}-token", provider.key())).map_err(|_| STORAGE_ERROR.into())
+}
+
+impl Vault for KeyringVault {
+    fn get(&self, provider: Provider) -> Result<Option<String>> {
+        match entry(provider)?.get_password() {
+            Ok(token) => Ok(Some(token)),
+            Err(Error::NoEntry) => Ok(None),
+            Err(_) => Err(STORAGE_ERROR.into()),
+        }
+    }
+
+    fn set(&self, provider: Provider, token: &str) -> Result<()> {
+        entry(provider)?
+            .set_password(token)
+            .map_err(|_| STORAGE_ERROR.into())
+    }
+
+    fn delete(&self, provider: Provider) -> Result<()> {
+        match entry(provider)?.delete_credential() {
+            Ok(()) | Err(Error::NoEntry) => Ok(()),
+            Err(_) => Err(STORAGE_ERROR.into()),
+        }
+    }
+}
+
+impl SessionTokens {
+    pub fn value(&self, provider: Provider) -> Result<Option<String>> {
         self.0
             .lock()
-            .map(|state| state.value.clone())
+            .map(|state| state.values.get(&provider).cloned())
             .map_err(|_| STORAGE_ERROR.into())
     }
 }
 
-fn authorization(token: &str) -> Result<HeaderValue> {
+fn token_value(token: &str) -> Result<String> {
     let token = token.trim();
     if token.is_empty()
         || token.len() > 1024
-        || !token
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        || !token.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b'~')
+        })
     {
         return Err("errorToken".into());
     }
-    let mut header = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| "errorToken")?;
-    header.set_sensitive(true);
-    Ok(header)
-}
-
-fn system_entry() -> Result<Option<Entry>> {
-    if !CAN_REMEMBER {
-        return Ok(None);
-    }
-    Entry::new("com.itcodes.github-release-downloader", "github-token")
-        .map(Some)
-        .map_err(|_| STORAGE_ERROR.into())
+    Ok(token.to_string())
 }
 
 impl TokenState {
     fn status(&self) -> TokenStatus {
         TokenStatus {
-            configured: self.value.is_some(),
-            remembered: self.remembered,
+            tokens: Provider::ALL
+                .iter()
+                .map(|provider| (provider.key(), self.values.contains_key(provider)))
+                .collect(),
+            remembered: Provider::ALL
+                .iter()
+                .map(|provider| {
+                    (
+                        provider.key(),
+                        *self.remembered.get(provider).unwrap_or(&false),
+                    )
+                })
+                .collect(),
             can_remember: CAN_REMEMBER,
             storage_unavailable: self.storage_unavailable,
         }
     }
 
-    fn restore(&mut self, entry: Option<&Entry>) -> Result<()> {
-        if let Some(entry) = entry {
-            match entry.get_password() {
-                Ok(token) => {
-                    self.value = Some(authorization(&token)?);
-                    self.remembered = true;
-                }
-                Err(Error::NoEntry) => {}
-                Err(_) => return Err(STORAGE_ERROR.into()),
+    fn restore(&mut self, vault: &dyn Vault) -> Result<()> {
+        for provider in Provider::ALL {
+            if let Some(token) = vault.get(provider)? {
+                self.values.insert(provider, token_value(&token)?);
+                self.remembered.insert(provider, true);
             }
         }
         Ok(())
     }
 
-    fn save(
-        &mut self,
-        entry: Option<&Entry>,
-        token: Option<&str>,
-        remember: bool,
-        clear: bool,
-    ) -> Result<()> {
-        let next = if clear {
-            None
-        } else {
-            token
-                .map(authorization)
-                .transpose()?
-                .or_else(|| self.value.clone())
-        };
-        if remember && !clear {
-            let header = next.as_ref().ok_or("errorTokenRequired")?;
-            let value = header.to_str().map_err(|_| "errorToken")?;
-            entry
-                .ok_or(STORAGE_ERROR)?
-                .set_password(value.strip_prefix("Bearer ").ok_or("errorToken")?)
-                .map_err(|_| STORAGE_ERROR)?;
-        } else if clear || self.remembered {
-            if let Some(entry) = entry {
-                match entry.delete_credential() {
-                    Ok(()) | Err(Error::NoEntry) => {}
-                    Err(_) => return Err(STORAGE_ERROR.into()),
+    fn update(&mut self, updates: &[TokenUpdate], vault: Option<&dyn Vault>) -> Result<()> {
+        for update in updates {
+            let provider = update.provider;
+            let was_remembered = *self.remembered.get(&provider).unwrap_or(&false);
+            let next = if update.clear {
+                None
+            } else {
+                update
+                    .token
+                    .as_deref()
+                    .map(token_value)
+                    .transpose()?
+                    .or_else(|| self.values.get(&provider).cloned())
+            };
+            if update.remember && !update.clear {
+                let value = next.as_deref().ok_or("errorTokenRequired")?;
+                vault.ok_or(STORAGE_ERROR)?.set(provider, value)?;
+            } else if update.clear || was_remembered {
+                if let Some(vault) = vault {
+                    vault.delete(provider)?;
                 }
             }
+            match next {
+                Some(value) => {
+                    self.values.insert(provider, value);
+                }
+                None => {
+                    self.values.remove(&provider);
+                }
+            }
+            self.remembered
+                .insert(provider, update.remember && !update.clear);
         }
-        self.value = next;
-        self.remembered = remember && !clear;
         self.loaded = true;
-        if entry.is_some() {
+        if vault.is_some() && CAN_REMEMBER {
             self.storage_unavailable = false;
         }
         Ok(())
@@ -126,12 +170,20 @@ impl TokenState {
 }
 
 #[tauri::command]
-pub async fn load_token_status(session: State<'_, SessionToken>) -> Result<TokenStatus> {
+pub async fn load_token_status(session: State<'_, SessionTokens>) -> Result<TokenStatus> {
     let state = session.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut state = state.lock().map_err(|_| STORAGE_ERROR)?;
         if !state.loaded {
-            let result = system_entry().and_then(|entry| state.restore(entry.as_ref()));
+            let vault = if CAN_REMEMBER {
+                Some(KeyringVault)
+            } else {
+                None
+            };
+            let result = match vault.as_ref() {
+                Some(vault) => state.restore(vault),
+                None => Ok(()),
+            };
             state.storage_unavailable = result.is_err();
             state.loaded = true;
         }
@@ -142,21 +194,19 @@ pub async fn load_token_status(session: State<'_, SessionToken>) -> Result<Token
 }
 
 #[tauri::command]
-pub async fn set_session_token(
-    session: State<'_, SessionToken>,
-    token: Option<String>,
-    remember: bool,
-    clear: bool,
+pub async fn set_provider_tokens(
+    session: State<'_, SessionTokens>,
+    updates: Vec<TokenUpdate>,
 ) -> Result<TokenStatus> {
     let state = session.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut state = state.lock().map_err(|_| STORAGE_ERROR)?;
-        let entry = if clear || remember || state.remembered {
-            system_entry()?
+        let vault = if CAN_REMEMBER {
+            Some(KeyringVault)
         } else {
             None
         };
-        state.save(entry.as_ref(), token.as_deref(), remember, clear)?;
+        state.update(&updates, vault.as_ref().map(|vault| vault as &dyn Vault))?;
         Ok(state.status())
     })
     .await
@@ -166,29 +216,105 @@ pub async fn set_session_token(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
+    #[derive(Default)]
+    struct MemoryVault(RefCell<HashMap<Provider, String>>);
+
+    impl Vault for MemoryVault {
+        fn get(&self, provider: Provider) -> Result<Option<String>> {
+            Ok(self.0.borrow().get(&provider).cloned())
+        }
+
+        fn set(&self, provider: Provider, token: &str) -> Result<()> {
+            self.0.borrow_mut().insert(provider, token.to_string());
+            Ok(())
+        }
+
+        fn delete(&self, provider: Provider) -> Result<()> {
+            self.0.borrow_mut().remove(&provider);
+            Ok(())
+        }
+    }
+
+    fn update(provider: Provider, token: Option<&str>, remember: bool, clear: bool) -> TokenUpdate {
+        TokenUpdate {
+            provider,
+            token: token.map(str::to_string),
+            remember,
+            clear,
+        }
+    }
 
     #[test]
-    fn remembered_token_survives_a_new_session_until_cleared() {
-        let entry = Entry::new_with_credential(Box::new(keyring::mock::MockCredential::default()));
-        let mut session = TokenState::default();
-        session
-            .save(Some(&entry), Some("test-token"), true, false)
+    fn remembered_tokens_survive_a_new_session_until_cleared() {
+        let vault = MemoryVault::default();
+        let mut state = TokenState::default();
+        state
+            .update(
+                &[
+                    update(Provider::Github, Some("github-token"), true, false),
+                    update(Provider::Gitlab, Some("glpat-test"), true, false),
+                ],
+                Some(&vault),
+            )
             .unwrap();
+        assert_eq!(
+            state.values.get(&Provider::Github).map(String::as_str),
+            Some("github-token")
+        );
 
         let mut restarted = TokenState::default();
-        restarted.restore(Some(&entry)).unwrap();
-        assert_eq!(restarted.value.as_ref().unwrap(), "Bearer test-token");
-        assert!(restarted.value.as_ref().unwrap().is_sensitive());
-        assert!(restarted.remembered);
+        restarted.restore(&vault).unwrap();
+        assert_eq!(
+            restarted.values.get(&Provider::Gitlab).map(String::as_str),
+            Some("glpat-test")
+        );
+        let status = restarted.status();
+        assert!(status.tokens["github"]);
+        assert!(status.tokens["gitlab"]);
+        assert!(!status.tokens["gitee"]);
+        assert!(status.remembered["gitlab"]);
 
-        restarted.save(Some(&entry), None, false, false).unwrap();
-        assert!(restarted.value.is_some());
-        assert!(matches!(entry.get_password(), Err(Error::NoEntry)));
+        restarted
+            .update(
+                &[update(Provider::Gitlab, None, false, false)],
+                Some(&vault),
+            )
+            .unwrap();
+        assert!(restarted.values.contains_key(&Provider::Gitlab));
+        assert!(!restarted.status().remembered["gitlab"]);
+        assert_eq!(
+            restarted.values.get(&Provider::Github).map(String::as_str),
+            Some("github-token")
+        );
 
-        restarted.save(Some(&entry), None, true, false).unwrap();
-        restarted.save(Some(&entry), None, false, true).unwrap();
-        let mut restarted = TokenState::default();
-        restarted.restore(Some(&entry)).unwrap();
-        assert!(restarted.value.is_none());
+        restarted
+            .update(&[update(Provider::Github, None, false, true)], Some(&vault))
+            .unwrap();
+        assert!(!restarted.values.contains_key(&Provider::Github));
+        assert!(vault.0.borrow().is_empty());
+    }
+
+    #[test]
+    fn rejects_malformed_tokens() {
+        let mut state = TokenState::default();
+        assert!(state
+            .update(&[update(Provider::Gitee, Some("bad token\n"), true, false)], None)
+            .is_err());
+        assert!(state
+            .update(&[update(Provider::Gitee, Some("ok_token-1.2~3"), false, false)], None)
+            .is_ok());
+    }
+
+    #[test]
+    fn remembering_without_a_vault_reports_the_storage_error() {
+        let mut state = TokenState::default();
+        assert_eq!(
+            state
+                .update(&[update(Provider::Github, Some("token"), true, false)], None)
+                .unwrap_err(),
+            STORAGE_ERROR
+        );
     }
 }
